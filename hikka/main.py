@@ -25,7 +25,6 @@
 
 import argparse
 import asyncio
-import socket
 import collections
 import contextlib
 import importlib
@@ -62,6 +61,7 @@ from lidfaxtl.tl.functions.auth import CheckPasswordRequest
 
 from . import database, loader, utils, version
 from ._internal import print_banner, restart
+from ._json import write_json
 from .dispatcher import CommandDispatcher
 from .qr import QRCode
 from .secure import patcher
@@ -246,7 +246,7 @@ def save_config_key(key: str, value: str) -> bool:
     # Assign config value
     config[key] = value
     # And save config
-    CONFIG_PATH.write_text(json.dumps(config, indent=4))
+    write_json(CONFIG_PATH, config)
     return True
 
 
@@ -259,32 +259,23 @@ def gen_port(cfg: str = "port", no8080: bool = False) -> int:
     if "DOCKER" in os.environ and not no8080:
         return 8080
 
-    # But for own server we generate new free port, and assign to it
-    if port := get_config_key(cfg):
+    port = get_config_key(cfg)
+    if type(port) is int and 1 <= port <= 65535:
         return port
 
-    # If we didn't get port from config, generate new one
-    # First, try to randomly get port
-    while port := random.randint(1024, 65536):
-        if socket.socket(socket.AF_INET, socket.SOCK_STREAM).connect_ex(
-            ("localhost", port)
-        ):
-            break
-
-    return port
+    # Let the OS choose an available ephemeral port.
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.bind(("", 0))
+        return sock.getsockname()[1]
 
 
-def parse_arguments() -> dict:
-    """
-    Parses the arguments
-    :returns: Dictionary with arguments
-    """
+def parse_arguments() -> argparse.Namespace:
+    """Parse command-line options before looking up per-directory defaults."""
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "--port",
         dest="port",
         action="store",
-        default=gen_port(),
         type=int,
     )
     parser.add_argument("--phone", "-p", action="append")
@@ -354,9 +345,7 @@ def parse_arguments() -> dict:
         default=True,
         help="Do not print colorful output using ANSI escapes",
     )
-    arguments = parser.parse_args()
-    logging.debug(arguments)
-    return arguments
+    return parser.parse_args()
 
 
 class SuperList(list):
@@ -404,6 +393,12 @@ class Hikka:
             BASE_DIR = self.arguments.data_root
             BASE_PATH = Path(BASE_DIR)
             CONFIG_PATH = BASE_PATH / "config.json"
+        BASE_PATH.mkdir(parents=True, exist_ok=True)
+        if self.arguments.port is None:
+            self.arguments.port = gen_port()
+        lidfaxtl.extensions.html.CUSTOM_EMOJIS = not get_config_key(
+            "disable_custom_emojis"
+        )
         self.loop = asyncio.get_event_loop()
 
         self.clients = SuperList()
@@ -978,7 +973,5 @@ class Hikka:
         self.loop.run_until_complete(self._main())
         self.loop.close()
 
-
-lidfaxtl.extensions.html.CUSTOM_EMOJIS = not get_config_key("disable_custom_emojis")
 
 hikka = Hikka()

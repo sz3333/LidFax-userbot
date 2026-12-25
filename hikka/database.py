@@ -6,6 +6,7 @@
 
 import asyncio
 import collections
+import copy
 import json
 import logging
 import os
@@ -24,6 +25,7 @@ from lidfaxtl.errors.rpcerrorlist import ChannelsTooMuchError
 from lidfaxtl.tl.types import Message, User
 
 from . import main, utils
+from ._json import write_json
 from .pointers import (
     BaseSerializingMiddlewareDict,
     BaseSerializingMiddlewareList,
@@ -57,20 +59,22 @@ class Database(dict):
         super().__init__()
         self._client: CustomTelegramClient = client
         self._next_revision_call: int = 0
-        self._revisions: typing.List[dict] = []
+        self._revisions = collections.deque(maxlen=15)
         self._assets: int = None
         self._me: User = None
         self._redis: redis.Redis = None
         self._saving_task: asyncio.Future = None
+        self._redis_dirty = False
+        self._redis_lock = None
 
     def __repr__(self):
         return object.__repr__(self)
 
-    def _redis_save_sync(self):
+    def _redis_save_sync(self, payload: str):
         with self._redis.pipeline() as pipe:
             pipe.set(
                 str(self._client.tg_id),
-                json.dumps(self, ensure_ascii=True),
+                payload,
             )
             pipe.execute()
 
@@ -79,20 +83,29 @@ class Database(dict):
         if not self._redis:
             return False
 
-        await utils.run_sync(self._redis_save_sync)
+        if self._redis_lock is None:
+            self._redis_lock = asyncio.Lock()
+        async with self._redis_lock:
+            # Serialize before handing off to the worker thread.
+            await utils.run_sync(self._redis_save_sync, json.dumps(self))
         logger.debug("Published db to Redis")
         return True
 
     async def _redis_save(self) -> bool:
-        """Save database to redis"""
-        if not self._redis:
-            return False
-
-        await asyncio.sleep(5)
-        await utils.run_sync(self._redis_save_sync)
-        logger.debug("Published db to Redis")
-        self._saving_task = None
-        return True
+        """Coalesce changes, including ones arriving during a Redis write."""
+        try:
+            while self._redis_dirty:
+                await asyncio.sleep(5)
+                self._redis_dirty = False
+                try:
+                    await self.remote_force_save()
+                except Exception:
+                    logger.exception("Database save to Redis failed")
+                    if not self._redis_dirty:
+                        return False
+            return True
+        finally:
+            self._saving_task = None
 
     async def redis_init(self) -> bool:
         """Init redis database"""
@@ -100,8 +113,8 @@ class Database(dict):
             os.environ.get("REDIS_URL") or main.get_config_key("redis_uri")
         ):
             self._redis = redis.Redis.from_url(REDIS_URI)
-        else:
-            return False
+            return True
+        return False
 
     async def init(self):
         """Asynchronous initialization unit"""
@@ -130,33 +143,33 @@ class Database(dict):
             )
 
     def read(self):
-        """Read database and stores it in self"""
+        """Never replace a database we could not read with an empty one."""
         if self._redis:
+            raw = self._redis.get(str(self._client.tg_id))
+            if raw is None:
+                return
+        else:
             try:
-                self.update(
-                    **json.loads(
-                        self._redis.get(
-                            str(self._client.tg_id),
-                        ).decode(),
-                    )
-                )
-            except Exception:
-                logger.exception("Error reading redis database")
-            return
+                raw = self._db_file.read_bytes()
+            except FileNotFoundError:
+                logger.debug("Database file not found, creating new one...")
+                return
 
         try:
-            self.update(**json.loads(self._db_file.read_text()))
-        except json.decoder.JSONDecodeError:
-            logger.warning("Database read failed! Creating new one...")
-        except FileNotFoundError:
-            logger.debug("Database file not found, creating new one...")
+            data = json.loads(raw)
+        except ValueError as e:
+            raise RuntimeError("Invalid database JSON, refusing to overwrite it") from e
+        if not isinstance(data, dict):
+            raise RuntimeError("Expected a JSON object in the database")
+        self.update(data)
 
     def process_db_autofix(self, db: dict) -> bool:
-        if not utils.is_serializable(db):
+        if not isinstance(db, dict) or not utils.is_serializable(db):
             return False
 
         for key, value in db.copy().items():
             if not isinstance(key, (str, int)):
+                del db[key]
                 logger.warning(
                     "DbAutoFix: Dropped key %s, because it is not string or int",
                     key,
@@ -174,7 +187,7 @@ class Database(dict):
                 )
                 continue
 
-            for subkey in value:
+            for subkey in list(value):
                 if not isinstance(subkey, (str, int)):
                     del db[key][subkey]
                     logger.warning(
@@ -204,26 +217,24 @@ class Database(dict):
                 )
 
             self.clear()
-            self.update(**rev)
+            self.update(rev)
 
             raise RuntimeError(
                 "Rewriting database to the last revision because new one destructed it"
             )
 
         if self._next_revision_call < time.time():
-            self._revisions += [dict(self)]
+            self._revisions.append(copy.deepcopy(dict(self)))
             self._next_revision_call = time.time() + 3
 
-        while len(self._revisions) > 15:
-            self._revisions.pop()
-
         if self._redis:
-            if not self._saving_task:
+            self._redis_dirty = True
+            if not self._saving_task or self._saving_task.done():
                 self._saving_task = asyncio.ensure_future(self._redis_save())
             return True
 
         try:
-            self._db_file.write_text(json.dumps(self, indent=4))
+            write_json(self._db_file, self)
         except Exception:
             logger.exception("Database save failed!")
             return False
@@ -275,19 +286,8 @@ class Database(dict):
 
     def set(self, owner: str, key: str, value: JSONSerializable) -> bool:
         """Set database key"""
-        if not utils.is_serializable(owner):
-            raise RuntimeError(
-                "Attempted to write object to "
-                f"{owner=} ({type(owner)=}) of database. It is not "
-                "JSON-serializable key which will cause errors"
-            )
-
-        if not utils.is_serializable(key):
-            raise RuntimeError(
-                "Attempted to write object to "
-                f"{key=} ({type(key)=}) of database. It is not "
-                "JSON-serializable key which will cause errors"
-            )
+        if not isinstance(owner, (str, int)) or not isinstance(key, (str, int)):
+            raise RuntimeError("Database owner and key must be strings or integers")
 
         if not utils.is_serializable(value):
             raise RuntimeError(
@@ -308,53 +308,25 @@ class Database(dict):
     ) -> typing.Union[JSONSerializable, PointerList, PointerDict]:
         """Get a pointer to database key"""
         value = self.get(owner, key, default)
-        mapping = {
-            list: PointerList,
-            dict: PointerDict,
-            collections.abc.Hashable: lambda v: v,
-        }
-
-        pointer_constructor = next(
-            (pointer for type_, pointer in mapping.items() if isinstance(value, type_)),
-            None,
-        )
-
-        if (current_value := self.get(owner, key, None)) and type(
-            current_value
-        ) is not type(default):
+        if default is not None and type(value) is not type(default):
             raise ValueError(
-                f"Can't switch the type of pointer in database (current: {type(current_value)}, requested: {type(default)})"
+                f"Can't switch the type of pointer in database (current: {type(value)}, "
+                f"requested: {type(default)})"
             )
 
-        if pointer_constructor is None:
-            raise ValueError(
-                f"Pointer for type {type(value).__name__} is not implemented"
-            )
+        if not isinstance(value, (list, dict)):
+            if isinstance(value, (str, int, float, type(None))) and item_type is None:
+                return value
+            raise ValueError(f"Pointer for type {type(value).__name__} is not implemented")
 
-        if item_type is not None:
-            if isinstance(value, list):
-                for item in self.get(owner, key, default):
-                    if not isinstance(item, dict):
-                        raise ValueError(
-                            "Item type can only be specified for dedicated keys and"
-                            " can't be mixed with other ones"
-                        )
+        is_list = isinstance(value, list)
+        pointer = (PointerList if is_list else PointerDict)(self, owner, key, default)
+        if item_type is None:
+            return pointer
 
-                return NamedTupleMiddlewareList(
-                    pointer_constructor(self, owner, key, default),
-                    item_type,
-                )
-            if isinstance(value, dict):
-                for item in self.get(owner, key, default).values():
-                    if not isinstance(item, dict):
-                        raise ValueError(
-                            "Item type can only be specified for dedicated keys and"
-                            " can't be mixed with other ones"
-                        )
+        items = value if is_list else value.values()
+        if not all(isinstance(item, dict) for item in items):
+            raise ValueError("Typed pointer entries must be dictionaries")
 
-                return NamedTupleMiddlewareDict(
-                    pointer_constructor(self, owner, key, default),
-                    item_type,
-                )
-
-        return pointer_constructor(self, owner, key, default)
+        middleware = NamedTupleMiddlewareList if is_list else NamedTupleMiddlewareDict
+        return middleware(pointer, item_type)

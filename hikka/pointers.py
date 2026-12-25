@@ -29,9 +29,7 @@ class PointerList(list):
 
     @data.setter
     def data(self, value: list):
-        self.clear()
-        self.extend(value)
-        self._save()
+        self[:] = value
 
     def __repr__(self):
         return f"PointerList({list(self)})"
@@ -69,6 +67,14 @@ class PointerList(list):
 
     def extend(self, value: typing.Iterable):
         super().extend(value)
+        self._save()
+
+    def reverse(self):
+        super().reverse()
+        self._save()
+
+    def sort(self, *, key=None, reverse=False):
+        super().sort(key=key, reverse=reverse)
         self._save()
 
     def insert(self, index: int, value: typing.Any):
@@ -117,9 +123,9 @@ class PointerDict(dict):
 
     @data.setter
     def data(self, value: dict):
-        self.clear()
-        self.update(value)
-        self._save()
+        replacement = dict(value)
+        super().clear()
+        self.update(replacement)
 
     def __repr__(self):
         return f"PointerDict({dict(self)})"
@@ -138,9 +144,13 @@ class PointerDict(dict):
     def __str__(self):
         return f"PointerDict({dict(self)})"
 
-    def update(self, __m: dict) -> None:
-        super().update(__m)
+    def update(self, *args, **kwargs) -> None:
+        super().update(*args, **kwargs)
         self._save()
+
+    def __ior__(self, other):
+        self.update(other)
+        return self
 
     def setdefault(self, key: str, default: typing.Any = None) -> typing.Any:
         a = super().setdefault(key, default)
@@ -207,7 +217,8 @@ class BaseSerializingMiddlewareDict:
         return self.deserialize(self._pointer.pop(key))
 
     def popitem(self) -> typing.Any:
-        return self.deserialize(self._pointer.popitem())
+        key, value = self._pointer.popitem()
+        return key, self.deserialize(value)
 
     def get(self, key: typing.Any, default: typing.Any = None) -> typing.Any:
         return self.deserialize(self._pointer[key]) if key in self._pointer else default
@@ -243,7 +254,7 @@ class BaseSerializingMiddlewareList:
     def remove(self, item: typing.Any) -> None:
         self._pointer.remove(self.serialize(item))
 
-    def pop(self, index: int) -> typing.Any:
+    def pop(self, index: int = -1) -> typing.Any:
         return self.deserialize(self._pointer.pop(index))
 
     def insert(self, index: int, item: typing.Any) -> None:
@@ -299,7 +310,7 @@ class NamedTupleMiddlewareList(BaseSerializingMiddlewareList):
 
 
 class NamedTupleMiddlewareDict(BaseSerializingMiddlewareDict):
-    def __init__(self, pointer: PointerList, item_type: typing.Type[typing.Any]):
+    def __init__(self, pointer: PointerDict, item_type: typing.Type[typing.Any]):
         super().__init__(pointer)
         self._item_type = item_type
 
