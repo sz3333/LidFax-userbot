@@ -22,7 +22,7 @@ def get_startup_callback() -> callable:
         sys.executable,
         sys.executable,
         "-m",
-        os.path.relpath(os.path.abspath(os.path.dirname(os.path.abspath(__file__)))),
+        __package__,
         *sys.argv[1:],
     )
 
@@ -43,7 +43,7 @@ def die():
 
 
 def restart():
-    if "--sandbox" in " ".join(sys.argv):
+    if "--sandbox" in sys.argv[1:]:
         exit(0)
 
     if "HIKKA_DO_NOT_RESTART2" in os.environ:
@@ -70,7 +70,7 @@ def restart():
     if "DOCKER" in os.environ:
         atexit.register(get_startup_callback())
     else:
-        # This one is requried for better way of killing to work properly,
+        # This one is required for better way of killing to work properly,
         # since we kill the process group using unix signals
         signal.signal(signal.SIGTERM, get_startup_callback())
 

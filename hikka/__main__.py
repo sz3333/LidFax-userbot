@@ -10,12 +10,18 @@ import getpass
 import os
 import subprocess
 import sys
+from pathlib import Path
+
+if sys.version_info < (3, 8):
+    sys.exit("🚫 Error: you must use at least Python version 3.8.0")
+if __package__ != "hikka":
+    sys.exit("🚫 Run LidFax with python3 -m hikka")
 
 from ._internal import restart
 
 if (
     getpass.getuser() == "root"
-    and "--root" not in " ".join(sys.argv)
+    and "--root" not in sys.argv[1:]
     and all(trigger not in os.environ for trigger in {"DOCKER", "GOORM", "NO_SUDO"})
 ):
     print("🚫" * 15)
@@ -26,13 +32,12 @@ if (
     print()
     print("Type force_insecure to ignore this warning")
     print("Type no_sudo if your system has no sudo (Debian vibes)")
-    inp = input('> ').lower()
-    if inp != "force_insecure":
-        sys.exit(1)
-    elif inp == "no_sudo":
+    inp = input("> ").strip().lower()
+    if inp == "no_sudo":
         os.environ["NO_SUDO"] = "1"
         print("Added NO_SUDO in your environment variables")
-        restart()
+    elif inp != "force_insecure":
+        sys.exit(1)
 
 
 def deps():
@@ -47,47 +52,35 @@ def deps():
             "--disable-pip-version-check",
             "--no-warn-script-location",
             "-r",
-            "requirements.txt",
+            str(Path(__file__).resolve().parents[1] / "requirements.txt"),
         ],
         check=True,
     )
 
 
-if sys.version_info < (3, 8, 0):
-    print("🚫 Error: you must use at least Python version 3.8.0")
-elif __package__ != "hikka":  # In case they did python __main__.py
-    print("🚫 Error: you cannot run this as a script; you must execute as a package")
-else:
-    try:
-        import lidfaxtl
-    except Exception:
-        pass
-    else:
-        try:
-            import lidfaxtl  # noqa: F811
+try:
+    import lidfaxtl
 
-            if tuple(map(int, lidfaxtl.__version__.split("."))) < (0, 9, 5):
-                raise ImportError
-        except ImportError:
-            print("🔄 Installing dependencies...")
-            deps()
-            restart()
+    if tuple(map(int, lidfaxtl.__version__.split("."))) < (0, 9, 5):
+        raise ImportError
+except (ImportError, ValueError):
+    print("🔄 Installing dependencies...")
+    deps()
+    restart()
 
-    try:
-        from . import log
 
-        log.init()
+try:
+    from . import log
 
-        from . import main
-    except ImportError as e:
-        print(f"{str(e)}\n🔄 Attempting dependencies installation... Just wait ⏱")
-        deps()
-        restart()
+    log.init()
 
-    if "HIKKA_DO_NOT_RESTART" in os.environ:
-        del os.environ["HIKKA_DO_NOT_RESTART"]
+    from . import main
+except ImportError as e:
+    print(f"{str(e)}\n🔄 Attempting dependencies installation... Just wait ⏱")
+    deps()
+    restart()
 
-    if "HIKKA_DO_NOT_RESTART2" in os.environ:
-        del os.environ["HIKKA_DO_NOT_RESTART2"]
+os.environ.pop("HIKKA_DO_NOT_RESTART", None)
+os.environ.pop("HIKKA_DO_NOT_RESTART2", None)
 
-    main.hikka.main()  # Execute main function
+main.hikka.main()  # Execute main function

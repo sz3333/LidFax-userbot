@@ -130,8 +130,6 @@ dmypy.json
 .pyre/
 
 
-*__pycache__
-*.pyc
 hikka/api_token.py
 hikka/loaded_modules
 loaded_modules
@@ -143,13 +141,10 @@ database-*.json
 .setup_complete
 .tox
 .idea/
-venv/
 api_token.txt
-.coverage
 .vscode/
 ftg-install.log
 config.ini
-.cache
 config-*.json
 config.json
 *cache*.json
@@ -163,7 +158,6 @@ config.json
 *.mp3
 *.ogg
 *.m4a
-*.mp3
 *.avi
 
 # LidFax-specific rules
