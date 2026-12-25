@@ -15,7 +15,8 @@ import time
 import zipfile #да вы заебали я ЭКСТЕРАГРАМ.
 from pathlib import Path
 
-from aiogram.types import BufferedInputFile
+from aiogram.exceptions import TelegramBadRequest
+from aiogram.types import BufferedInputFile, FSInputFile
 from lidfaxtl.tl.types import Message
 
 from .. import loader, utils
@@ -32,34 +33,30 @@ class LidFaxBackupMod(loader.Module):
 
     async def client_ready(self):
         if not self.get("period"):
-            prompt = self.strings("period").replace("<b>", "").replace("</b>", "")
-            await self.inline.bot.send_message(
-                self.tg_id,
-                text=prompt,
-                parse_mode=None,
-                reply_markup=self.inline.generate_markup(
-                    utils.chunks(
-                        [
-                            {
-                                "text": f"🕰 {i} h",
-                                "callback": self._set_backup_period,
-                                "args": (i,),
-                            }
-                            for i in [1, 2, 4, 6, 8, 12, 24, 48, 168]
-                        ],
-                        3,
-                    )
-                    + [
-                        [
-                            {
-                                "text": "🚫 Never",
-                                "callback": self._set_backup_period,
-                                "args": (0,),
-                            }
-                        ]
+            prompt = self.strings("period")
+            reply_markup = self.inline.generate_markup(
+                utils.chunks(
+                    [
+                        {
+                            "text": f"🕰 {i} h",
+                            "callback": self._set_backup_period,
+                            "args": (i,),
+                        }
+                        for i in [1, 2, 4, 6, 8, 12, 24, 48, 168]
+                    ],
+                    3,
+                )
+                + [
+                    [
+                        {
+                            "text": "🚫 Never",
+                            "callback": self._set_backup_period,
+                            "args": (0,),
+                        }
                     ]
-                ),
+                ]
             )
+            await self._send_period_prompt(prompt, reply_markup)
 
         self._backup_channel, _ = await utils.asset_channel(
             self._client,
@@ -70,6 +67,28 @@ class LidFaxBackupMod(loader.Module):
             avatar="https://files.catbox.moe/38pbzg.jpg",
             _folder="hikka",
             invite_bot=True,
+        )
+
+    async def _send_period_prompt(self, prompt, reply_markup):
+        banner = Path(utils.get_base_dir()).parent / "assets" / "unit_alpha.png"
+        if banner.is_file():
+            try:
+                await self.inline.bot.send_photo(
+                    self.tg_id,
+                    photo=FSInputFile(banner),
+                    caption=prompt,
+                    parse_mode="HTML",
+                    reply_markup=reply_markup,
+                )
+                return
+            except (OSError, TelegramBadRequest):
+                logger.warning("Unable to send backup banner", exc_info=True)
+
+        await self.inline.bot.send_message(
+            self.tg_id,
+            text=prompt.replace("<b>", "").replace("</b>", ""),
+            parse_mode=None,
+            reply_markup=reply_markup,
         )
 
     async def _set_backup_period(self, call: BotInlineCall, value: int):

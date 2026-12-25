@@ -67,6 +67,14 @@ def is_dangerous_command(cmd: str) -> bool:
     return False
 
 
+def _decode_output(data: bytes) -> str:
+    try:
+        return data.decode("utf-8")
+    except UnicodeDecodeError:
+        # Windows CMD uses the OEM code page for redirected output.
+        return data.decode("oem" if os.name == "nt" else "utf-8", errors="replace")
+
+
 async def read_stream(func: callable, stream, delay: float):
     last_task = None
     data = b""
@@ -78,7 +86,7 @@ async def read_stream(func: callable, stream, delay: float):
             if last_task:
                 # Send all pending data
                 last_task.cancel()
-                await func(data.decode())
+                await func(_decode_output(data))
                 # If there is no last task there is inherently no data, so theres no point sending a blank string
             break
 
@@ -92,7 +100,7 @@ async def read_stream(func: callable, stream, delay: float):
 
 async def sleep_for_task(func: callable, data: bytes, delay: float):
     await asyncio.sleep(delay)
-    await func(data.decode())
+    await func(_decode_output(data))
 
 
 class MessageEditor:
