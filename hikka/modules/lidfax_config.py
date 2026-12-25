@@ -64,6 +64,11 @@ class LidFaxConfigMod(loader.Module):
             else self.hide_value(self.lookup(mod).config[option])
         )
 
+    def _validation_error(self, mod: str, option: str, error: Exception) -> str:
+        validator = self.lookup(mod).config._config[option].validator
+        detail = "***" if getattr(validator, "internal_id", None) == "Hidden" else str(error)
+        return self.strings("validation_error").format(utils.escape_html(detail))
+
     async def inline__set_config(
         self,
         call: InlineCall,
@@ -77,7 +82,7 @@ class LidFaxConfigMod(loader.Module):
             self.lookup(mod).config[option] = query
         except loader.validators.ValidationError as e:
             await call.edit(
-                self.strings("validation_error").format(e.args[0]),
+                self._validation_error(mod, option, e),
                 reply_markup={
                     "text": self.strings("try_again"),
                     "callback": self.inline__configure_option,
@@ -151,7 +156,7 @@ class LidFaxConfigMod(loader.Module):
             self.lookup(mod).config[option] = value
         except loader.validators.ValidationError as e:
             await call.edit(
-                self.strings("validation_error").format(e.args[0]),
+                self._validation_error(mod, option, e),
                 reply_markup={
                     "text": self.strings("try_again"),
                     "callback": self.inline__configure_option,
@@ -280,7 +285,7 @@ class LidFaxConfigMod(loader.Module):
             self.lookup(mod).config[option] = self.lookup(mod).config[option] + query
         except loader.validators.ValidationError as e:
             await call.edit(
-                self.strings("validation_error").format(e.args[0]),
+                self._validation_error(mod, option, e),
                 reply_markup={
                     "text": self.strings("try_again"),
                     "callback": self.inline__configure_option,
@@ -345,7 +350,7 @@ class LidFaxConfigMod(loader.Module):
                 )
         except loader.validators.ValidationError as e:
             await call.edit(
-                self.strings("validation_error").format(e.args[0]),
+                self._validation_error(mod, option, e),
                 reply_markup={
                     "text": self.strings("try_again"),
                     "callback": self.inline__configure_option,
@@ -453,7 +458,7 @@ class LidFaxConfigMod(loader.Module):
             self.lookup(mod).config[option] = value
         except loader.validators.ValidationError as e:
             await call.edit(
-                self.strings("validation_error").format(e.args[0]),
+                self._validation_error(mod, option, e),
                 reply_markup={
                     "text": self.strings("try_again"),
                     "callback": self.inline__configure_option,
@@ -495,15 +500,16 @@ class LidFaxConfigMod(loader.Module):
         obj_type: typing.Union[bool, str] = False,
     ):
         try:
-            if value in self.lookup(mod).config._config[option].value:
-                self.lookup(mod).config._config[option].value.remove(value)
+            config = self.lookup(mod).config
+            selected = list(config[option])
+            if value in selected:
+                selected.remove(value)
             else:
-                self.lookup(mod).config._config[option].value += [value]
-
-            self.lookup(mod).config.reload()
+                selected.append(value)
+            config[option] = selected
         except loader.validators.ValidationError as e:
             await call.edit(
-                self.strings("validation_error").format(e.args[0]),
+                self._validation_error(mod, option, e),
                 reply_markup={
                     "text": self.strings("try_again"),
                     "callback": self.inline__configure_option,
@@ -991,11 +997,16 @@ class LidFaxConfigMod(loader.Module):
             await utils.answer(message, self.strings("no_mod"))
             return
 
-        if option not in instance.config:
+        if not getattr(instance, "config", None) or option not in instance.config:
             await utils.answer(message, self.strings("no_option"))
             return
 
-        instance.config[option] = value
+        try:
+            instance.config[option] = value
+        except loader.validators.ValidationError as e:
+            await utils.answer(message, self._validation_error(mod, option, e))
+            return
+
         await utils.answer(
             message,
             self.strings(

@@ -155,84 +155,49 @@ def apply_exteragram_emojis(text: str) -> str:
 
 
 def get_args(message: typing.Union[Message, str]) -> typing.List[str]:
-    """
-    Get arguments from message
-    :param message: Message or string to get arguments from
-    :return: List of arguments
-    """
-    if not (message := getattr(message, "message", message)):
-        return False
-
-    if len(message := message.split(maxsplit=1)) <= 1:
+    """Split command arguments, keeping incomplete quotes as a single argument."""
+    args = get_args_raw(message)
+    if not args:
         return []
-
-    message = message[1]
-
     try:
-        split = shlex.split(message)
+        return [arg for arg in shlex.split(args) if arg]
     except ValueError:
-        return message  # Cannot split, let's assume that it's just one long message
-
-    return list(filter(lambda x: len(x) > 0, split))
+        return [args]
 
 
 def get_args_raw(message: typing.Union[Message, str]) -> str:
-    """
-    Get the parameters to the command as a raw string (not split)
-    :param message: Message or string to get arguments from
-    :return: Raw string of arguments
-    """
-    if not (message := getattr(message, "message", message)):
-        return False
-
-    return args[1] if len(args := message.split(maxsplit=1)) > 1 else ""
+    """Get the parameters to the command as a raw string (not split)."""
+    text = getattr(message, "message", message) or ""
+    parts = text.split(maxsplit=1)
+    return parts[1] if len(parts) > 1 else ""
 
 
 def get_args_html(message: Message) -> str:
-    """
-    Get the parameters to the command as string with HTML (not split)
-    :param message: Message to get arguments from
-    :return: String with HTML arguments
-    """
-    prefix = message.client.loader.get_prefix()
-
-    if not (message := message.text):
-        return False
-
-    if prefix not in message:
-        return message
-
-    raw_text, entities = parser.parse(message)
-
-    raw_text = parser._add_surrogate(raw_text)
-
-    try:
-        command = raw_text[
-            raw_text.index(prefix) : raw_text.index(" ", raw_text.index(prefix) + 1)
-        ]
-    except ValueError:
+    """Drop the command while keeping Telegram entities at UTF-16 offsets."""
+    if not message.text:
         return ""
 
-    command_len = len(command) + 1
+    raw_text, entities = parser.parse(message.text)
+    if not raw_text.startswith(message.client.loader.get_prefix()):
+        return message.text
 
-    return parser.unparse(
-        parser._del_surrogate(raw_text[command_len:]),
-        relocate_entities(entities, -command_len, raw_text[command_len:]),
-    )
+    args = get_args_raw(raw_text)
+    if not args:
+        return ""
+    removed = raw_text[:len(raw_text) - len(args)]
+    offset = len(removed.encode("utf-16le")) // 2
+    return parser.unparse(args, relocate_entities(entities, -offset, args))
 
 
 def get_args_split_by(
     message: typing.Union[Message, str],
     separator: str,
 ) -> typing.List[str]:
-    """
-    Split args with a specific separator
-    :param message: Message or string to get arguments from
-    :param separator: Separator to split by
-    :return: List of arguments
-    """
+    """Split command arguments by a specific separator, ignoring blank sections."""
     return [
-        section.strip() for section in get_args_raw(message).split(separator) if section
+        section.strip()
+        for section in get_args_raw(message).split(separator)
+        if section.strip()
     ]
 
 
@@ -380,7 +345,11 @@ def relocate_entities(
     :param text: Text to truncate at
     :return: List of entities
     """
-    length = len(text) if text is not None else 0
+    length = (
+        len(text.encode("utf-16le", errors="surrogatepass")) // 2
+        if text is not None
+        else 0
+    )
 
     for ent in entities.copy() if entities else ():
         ent.offset += offset
@@ -1266,6 +1235,8 @@ def smart_split(
             search_index = text_offset + codepoint_count
 
         split_index = grapheme.safe_split_index(text, search_index)
+        if split_index <= text_offset:
+            raise ValueError("Message limit is too small for a single grapheme")
 
         split_offset_utf16 = (
             len(text[text_offset:split_index].encode("utf-16le"))
@@ -1346,8 +1317,8 @@ def smart_split(
             list(sorted(current_entities, key=lambda x: x.offset)),
         )
 
+        bytes_offset += len(text[text_offset : split_index + exclude].encode("utf-16le"))
         text_offset = split_index + exclude
-        bytes_offset += len(current_text.encode("utf-16le"))
 
 
 def _copy_tl(o, **kwargs):

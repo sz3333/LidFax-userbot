@@ -674,9 +674,11 @@ class Modules:
 
     def add_aliases(self, aliases: dict):
         """Saves aliases and applies them to <core>/<file> modules"""
-        self.aliases.update(aliases)
-        for alias, cmd in aliases.items():
-            self.add_alias(alias, cmd)
+        # Some targets will only be registered when external modules finish loading.
+        self.aliases.update(
+            (alias.strip().lower(), cmd.strip().lower())
+            for alias, cmd in aliases.items()
+        )
 
     def register_raw_handlers(self, instance: Module):
         """Register event handlers for a module"""
@@ -876,6 +878,15 @@ class Modules:
 
         self.modules += [instance]
 
+    @staticmethod
+    def command_aliases(command: Command) -> typing.List[str]:
+        """Collect both decorator spellings in declaration order."""
+        aliases = getattr(command, "aliases", None) or []
+        if isinstance(aliases, str):
+            aliases = [aliases]
+        single = getattr(command, "alias", None)
+        return list(dict.fromkeys(([single] if single else []) + list(aliases)))
+
     def find_alias(
         self,
         alias: str,
@@ -884,43 +895,31 @@ class Modules:
         if not alias:
             return None
 
-        for command_name, _command in self.commands.items():
-            aliases = []
-            if getattr(_command, "alias", None) and not (
-                aliases := getattr(_command, "aliases", None)
-            ):
-                aliases = [_command.alias]
-
-            if not aliases:
-                continue
-
-            if any(
-                alias.lower() == _alias.lower()
-                and alias.lower() not in self._core_commands
-                for _alias in aliases
-            ):
-                return command_name
+        alias = alias.lower().strip()
+        if alias not in self._core_commands:
+            for command_name, command in self.commands.items():
+                if any(name.lower() == alias for name in self.command_aliases(command)):
+                    return command_name
 
         if alias in self.aliases and include_legacy:
             return self.aliases[alias]
 
         return None
 
-    def dispatch(self, _command: str) -> typing.Tuple[str, typing.Optional[str]]:
-        """Dispatch command to appropriate module"""
+    def dispatch(self, _command: str) -> typing.Tuple[str, typing.Optional[Command]]:
+        """Prefer a command over user and decorator aliases."""
+        name = _command.lower()
+        if name in self.commands:
+            return _command, self.commands[name]
 
-        return next(
-            (
-                (cmd, self.commands[cmd.lower()])
-                for cmd in [
-                    _command,
-                    self.aliases.get(_command.lower()),
-                    self.find_alias(_command),
-                ]
-                if cmd and cmd.lower() in self.commands
-            ),
-            (_command, None),
-        )
+        target = self.aliases.get(name)
+        if target and target.lower() in self.commands:
+            return target, self.commands[target.lower()]
+
+        target = self.find_alias(name)
+        if target:
+            return target, self.commands[target]
+        return _command, None
 
     def send_config(self, skip_hook: bool = False):
         """Configure modules"""
@@ -1155,10 +1154,11 @@ class Modules:
 
     def add_alias(self, alias: str, cmd: str) -> bool:
         """Make an alias"""
-        if cmd not in self.commands:
+        alias, cmd = alias.lower().strip(), cmd.lower().strip()
+        if not alias or len(alias.split()) != 1 or cmd not in self.commands:
             return False
 
-        self.aliases[alias.lower().strip()] = cmd
+        self.aliases[alias] = cmd
         return True
 
     def remove_alias(self, alias: str) -> bool:

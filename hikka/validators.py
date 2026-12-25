@@ -265,6 +265,7 @@ class MultiChoice(Validator):
         if not isinstance(value, (list, tuple)):
             value = [value]
 
+        selected = []
         for item in value:
             if item not in possible_values:
                 raise ValidationError(
@@ -272,7 +273,10 @@ class MultiChoice(Validator):
                     f" {' / '.join(list(map(str, possible_values)))}"
                 )
 
-        return list(set(value))
+            if item not in selected:
+                selected.append(item)
+
+        return selected
 
 
 class Series(Validator):
@@ -346,8 +350,9 @@ class Series(Validator):
         if not isinstance(value, (list, tuple, set)):
             value = str(value).split(",")
 
-        if isinstance(value, (tuple, set)):
-            value = list(value)
+        # Validate the length of the actual list, preserving numeric zero and False.
+        value = [item.strip() if isinstance(item, str) else item for item in value]
+        value = [item for item in value if item is not None and item != ""]
 
         if min_len is not None and len(value) < min_len:
             raise ValidationError(
@@ -364,8 +369,6 @@ class Series(Validator):
                 f"Passed value ({value}) must contain exactly {fixed_len} items"
             )
 
-        value = [item.strip() if isinstance(item, str) else item for item in value]
-
         if isinstance(validator, Validator):
             for i, item in enumerate(value):
                 try:
@@ -375,8 +378,6 @@ class Series(Validator):
                         f"Passed value ({value}) contains invalid item"
                         f" ({str(item).strip()}), which must be {validator.doc['en']}"
                     )
-
-        value = list(filter(lambda x: x, value))
 
         return value
 
@@ -624,13 +625,15 @@ class TelegramID(Validator):
     def _validate(value: ConfigAllowedTypes, /) -> int:
         e = ValidationError(f"Passed value ({value}) is not a valid telegram id")
 
+        text = str(value).strip()
+        if text.startswith("-100"):
+            text = text[4:]
+            if not text.isdecimal():
+                raise e
         try:
-            value = int(str(value).strip())
-        except Exception:
+            value = int(text)
+        except ValueError:
             raise e
-
-        if str(value).startswith("-100"):
-            value = int(str(value)[4:])
 
         if value > 2**64 - 1 or value < 0:
             raise e
@@ -684,7 +687,7 @@ class NoneType(Validator):
 
     @staticmethod
     def _validate(value: ConfigAllowedTypes, /) -> None:
-        if not value:
+        if value is not None and value != "":
             raise ValidationError(f"Passed value ({value}) is not None")
 
         return None
@@ -807,18 +810,9 @@ class EntityLike(RegExp):
         regex: str,
         flags: typing.Optional[re.RegexFlag],
     ) -> typing.Union[str, int]:
-        value = super()._validate(value, regex=regex, flags=flags)
+        value = str(value).strip()
+        if value.isdecimal() or value.startswith("-100"):
+            return TelegramID._validate(value)
 
-        if value.isdigit():
-            if value.startswith("-100"):
-                value = value[4:]
-
-            value = int(value)
-
-        if value.startswith("https://t.me/"):
-            value = value.split("https://t.me/")[1]
-
-        if not value.startswith("@"):
-            value = f"@{value}"
-
-        return value
+        value = RegExp._validate(value, regex=regex, flags=flags)
+        return "@" + value.rsplit("/", 1)[-1].lstrip("@")

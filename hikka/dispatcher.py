@@ -287,45 +287,34 @@ class CommandDispatcher:
             owner_prefix = owner_prefixes.get(str(event.sender_id))
             if owner_prefix:
                 prefix = owner_prefix
-        
+
         change = str.maketrans(ru_keys + en_keys, en_keys + ru_keys)
         message = utils.censor(event.message)
 
         if not event.message.message:
             return False
 
-        if (
-            message.out
-            and len(message.message) > len(prefix) * 2
-            and (
-                message.message.startswith(prefix * 2)
-                and any(s != prefix for s in message.message)
-                or message.message.startswith(str.translate(prefix * 2, change))
-                and any(s != str.translate(prefix, change) for s in message.message)
-            )
-        ):
-            # Allow escaping commands using prefix repetition
-            if not watcher:
-                await message.edit(
-                    message.message[len(prefix):],
-                    parse_mode=lambda s: (
-                        s,
-                        utils.relocate_entities(message.entities, -1, message.message)
-                        or (),
-                    ),
-                )
+        translated = prefix.translate(change)
+        typed_prefix = prefix if message.message.startswith(prefix) else translated
+        if not message.message.startswith(typed_prefix):
             return False
 
-        # Handle keyboard layout translation for custom prefixes
         if (
-            event.message.message.startswith(str.translate(prefix, change))
-            and str.translate(prefix, change) != prefix
+            message.out
+            and message.message.startswith(typed_prefix * 2)
+            and message.message.replace(typed_prefix, "")
         ):
-            message.message = str.translate(message.message, change)
-            message.text = str.translate(message.text, change)
-            # Update prefix after translation
-            prefix = str.translate(prefix, change)
-        elif not event.message.message.startswith(prefix):
+            # Repeating the prefix sends a literal command, including emoji prefixes.
+            if not watcher:
+                text = message.message[len(typed_prefix):]
+                offset = len(typed_prefix.encode("utf-16le")) // 2
+                await message.edit(
+                    text,
+                    parse_mode=lambda s: (
+                        s,
+                        utils.relocate_entities(message.entities, -offset, text) or (),
+                    ),
+                )
             return False
 
         if (
@@ -355,12 +344,16 @@ class CommandDispatcher:
         ):
             return False
 
-        if not message.message or len(message.message) == len(prefix):
-            return False  # Message is just the prefix
+        body = message.message[len(typed_prefix):].lstrip()
+        if not body:
+            return False
 
         initiator = getattr(event, "sender_id", 0)
-
-        command = message.message[len(prefix):].strip().split(maxsplit=1)[0]
+        command = body.split(maxsplit=1)[0]
+        suffix = body[len(command):]
+        if typed_prefix != prefix:
+            # Correct the keyboard layout of the command, never its arguments.
+            command = command.translate(change)
         tag = command.split("@", maxsplit=1)
 
         if len(tag) == 2:
@@ -420,7 +413,15 @@ class CommandDispatcher:
                 logger.warning("Ignoring message in datachat \\ logging chat")
             return False
 
-        message.message = prefix + txt + message.message[len(prefix + command) :]
+        normalized = prefix + txt + suffix
+        if normalized != message.message:
+            removed = message.message[:len(message.message) - len(suffix)]
+            offset = (
+                len((prefix + txt).encode("utf-16le")) - len(removed.encode("utf-16le"))
+            ) // 2
+            if offset and message.entities:
+                utils.relocate_entities(message.entities, offset, normalized)
+            message.message = normalized
 
         if (
             f"{str(chat_id)}.{func.__self__.__module__}" in blacklist_chats

@@ -300,7 +300,7 @@ class Module:
         return self._db.get(self.__class__.__name__, key, default)
 
     def set(self, key: str, value: JSONSerializable) -> bool:
-        self._db.set(self.__class__.__name__, key, value)
+        return self._db.set(self.__class__.__name__, key, value)
 
     def pointer(
         self,
@@ -671,7 +671,7 @@ class Library:
         return self._db.get(self.__class__.__name__, key, default)
 
     def _lib_set(self, key: str, value: JSONSerializable) -> bool:
-        self._db.set(self.__class__.__name__, key, value)
+        return self._db.set(self.__class__.__name__, key, value)
 
     def _lib_pointer(
         self,
@@ -803,11 +803,11 @@ class ModuleConfig(dict):
 
     def __setitem__(self, key: str, value: typing.Any):
         self._config[key].value = value
-        super().__setitem__(key, value)
+        super().__setitem__(key, self._config[key].value)
 
     def set_no_raise(self, key: str, value: typing.Any):
         self._config[key].set_no_raise(value)
-        super().__setitem__(key, value)
+        super().__setitem__(key, self._config[key].value)
 
     def __getitem__(self, key: str) -> typing.Any:
         try:

@@ -4,13 +4,10 @@
 # You can redistribute it and/or modify it under the terms of the GNU AGPLv3
 # 🔑 https://www.gnu.org/licenses/agpl-3.0.html
 
-import lidfaxtl
-from lidfaxtl.extensions.html import CUSTOM_EMOJIS
 from lidfaxtl.tl.types import Message
 
 from .. import loader, main, utils, version
 from ..inline.types import InlineCall
-import random
 
 
 @loader.tds
@@ -111,11 +108,17 @@ class CoreMod(loader.Module):
     @loader.command()
     async def blacklist(self, message: Message):
         chatid = await self.blacklistcommon(message)
+        if chatid is None:
+            return
 
         self._db.set(
             main.__name__,
             "blacklist_chats",
-            self._db.get(main.__name__, "blacklist_chats", []) + [chatid],
+            list(
+                dict.fromkeys(
+                    self._db.get(main.__name__, "blacklist_chats", []) + [chatid]
+                )
+            ),
         )
 
         await utils.answer(message, self.strings("blacklisted").format(chatid))
@@ -123,6 +126,8 @@ class CoreMod(loader.Module):
     @loader.command()
     async def unblacklist(self, message: Message):
         chatid = await self.blacklistcommon(message)
+        if chatid is None:
+            return
 
         self._db.set(
             main.__name__,
@@ -150,7 +155,11 @@ class CoreMod(loader.Module):
         self._db.set(
             main.__name__,
             "blacklist_users",
-            self._db.get(main.__name__, "blacklist_users", []) + [user],
+            list(
+                dict.fromkeys(
+                    self._db.get(main.__name__, "blacklist_users", []) + [user]
+                )
+            ),
         )
 
         await utils.answer(message, self.strings("user_blacklisted").format(user))
@@ -186,7 +195,7 @@ class CoreMod(loader.Module):
             await utils.answer(message, self.strings("prefix_incorrect"))
             return
 
-        oldprefix = utils.escape_html(self.get_prefix())
+        oldprefix = self.get_prefix()
 
         self._db.set(
             main.__name__,
@@ -208,12 +217,18 @@ class CoreMod(loader.Module):
             message,
             self.strings("aliases")
             + "\n".join(
-                [
-                    (self.config["alias_emoji"] + f" <code>{i}</code> &lt;- {y}")
-                    for i, y in self.allmodules.aliases.items()
-                ]
+                self.config["alias_emoji"]
+                + f" <code>{utils.escape_html(alias)}</code> &lt;- {utils.escape_html(cmd)}"
+                for alias, cmd in self.allmodules.aliases.items()
             ),
         )
+
+    def _saved_aliases(self) -> dict:
+        # Older databases kept the original spelling, unlike the dispatcher.
+        return {
+            key.lower().strip(): cmd.lower().strip()
+            for key, cmd in self.get("aliases", {}).items()
+        }
 
     @loader.command()
     async def addalias(self, message: Message):
@@ -221,12 +236,12 @@ class CoreMod(loader.Module):
             await utils.answer(message, self.strings("alias_args"))
             return
 
-        alias, cmd = args
+        alias, cmd = (arg.lower().strip() for arg in args)
         if self.allmodules.add_alias(alias, cmd):
             self.set(
                 "aliases",
                 {
-                    **self.get("aliases", {}),
+                    **self._saved_aliases(),
                     alias: cmd,
                 },
             )
@@ -248,7 +263,7 @@ class CoreMod(loader.Module):
             await utils.answer(message, self.strings("delalias_args"))
             return
 
-        alias = args[0]
+        alias = args[0].lower().strip()
 
         if not self.allmodules.remove_alias(alias):
             await utils.answer(
@@ -257,8 +272,8 @@ class CoreMod(loader.Module):
             )
             return
 
-        current = self.get("aliases", {})
-        del current[alias]
+        current = self._saved_aliases()
+        current.pop(alias, None)
         self.set("aliases", current)
         await utils.answer(
             message,

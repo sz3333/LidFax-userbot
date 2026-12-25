@@ -91,21 +91,14 @@ class Help(loader.Module):
 
     def find_aliases(self, command: str) -> list:
         """Find aliases for command"""
-        aliases = []
-        _command = self.allmodules.commands[command]
-        if getattr(_command, "alias", None) and not (
-            aliases := getattr(_command, "aliases", None)
-        ):
-            aliases = [_command.alias]
-
-        return aliases or []
+        return self.allmodules.command_aliases(self.allmodules.commands[command])
 
     async def modhelp(self, message: Message, args: str):
         exact = True
         if not (module := self.lookup(args)):
-            if method := self.allmodules.dispatch(
-                args.lower().strip(self.get_prefix())
-            )[1]:
+            prefix = self.get_prefix()
+            command = args[len(prefix):] if args.startswith(prefix) else args
+            if method := self.allmodules.dispatch(command.lower())[1]:
                 module = method.__self__
             else:
                 module = self.lookup(
@@ -193,7 +186,7 @@ class Help(loader.Module):
                             ", ".join(
                                 "<code>{}{}</code>".format(
                                     utils.escape_html(self.get_prefix()),
-                                    alias,
+                                    utils.escape_html(alias),
                                 )
                                 for alias in self.find_aliases(name)
                             )
