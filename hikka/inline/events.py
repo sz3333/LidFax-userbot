@@ -106,8 +106,8 @@ class Events(InlineUnit):
                         (
                             InlineQueryResultArticle(
                                 id=utils.rand(20),
-                                title=self.sanitise_text(res["title"]),
-                                description=self.sanitise_text(res.get("description")),
+                                title=self.sanitise_preview(res["title"]),
+                                description=self.sanitise_preview(res.get("description")),
                                 input_message_content=InputTextMessageContent(
                                     message_text=self.sanitise_text(res["message"]),
                                     parse_mode="HTML",
@@ -124,8 +124,8 @@ class Events(InlineUnit):
                             else (
                                 InlineQueryResultPhoto(
                                     id=utils.rand(20),
-                                    title=self.sanitise_text(res.get("title")),
-                                    description=self.sanitise_text(
+                                    title=self.sanitise_preview(res.get("title")),
+                                    description=self.sanitise_preview(
                                         res.get("description")
                                     ),
                                     caption=self.sanitise_text(res.get("caption")),
@@ -140,7 +140,7 @@ class Events(InlineUnit):
                                 else (
                                     InlineQueryResultGif(
                                         id=utils.rand(20),
-                                        title=self.sanitise_text(res.get("title")),
+                                        title=self.sanitise_preview(res.get("title")),
                                         caption=self.sanitise_text(res.get("caption")),
                                         parse_mode="HTML",
                                         thumb_url=res.get("thumb", res["gif"]),
@@ -153,8 +153,8 @@ class Events(InlineUnit):
                                     else (
                                         InlineQueryResultVideo(
                                             id=utils.rand(20),
-                                            title=self.sanitise_text(res.get("title")),
-                                            description=self.sanitise_text(
+                                            title=self.sanitise_preview(res.get("title")),
+                                            description=self.sanitise_preview(
                                                 res.get("description")
                                             ),
                                             caption=self.sanitise_text(
@@ -171,8 +171,8 @@ class Events(InlineUnit):
                                         if "video" in res
                                         else InlineQueryResultDocument(
                                             id=utils.rand(20),
-                                            title=self.sanitise_text(res.get("title")),
-                                            description=self.sanitise_text(
+                                            title=self.sanitise_preview(res.get("title")),
+                                            description=self.sanitise_preview(
                                                 res.get("description")
                                             ),
                                             caption=self.sanitise_text(

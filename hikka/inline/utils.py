@@ -283,14 +283,17 @@ class Utils(InlineUnit):
 
         return reply_markup
 
-    def sanitise_text(self, text: str) -> str:
-        """
-        Replaces all animated emojis in text with normal ones,
-        bc aiogram doesn't support them
+    def sanitise_preview(self, text: typing.Optional[str]) -> typing.Optional[str]:
+        """Inline result titles and descriptions only support plain text."""
+        if not text:
+            return text
+        return re.sub(r"</?(?:tg-emoji|emoji|blockquote)\b[^>]*>", "", text)
 
-        :param text: text to sanitise
-        :return: sanitised text
-        """
+    def sanitise_text(self, text: str) -> str:
+        """Apply exteraGram links before stripping unsupported LidFax tags."""
+        if not text:
+            return text
+        text = utils.apply_exteragram_emojis(text)
         return re.sub(r"</?(?:emoji|blockquote).*?>", "", text)
 
     async def _edit_unit(

@@ -135,10 +135,10 @@ logger = logging.getLogger(__name__)
 
 
 def apply_exteragram_emojis(text: str) -> str:
-    """
-    If enabled via config, replaces <emoji document_id=ID>EMOJI</emoji>
-    with <a href="tg://emoji?id=ID">EMOJI</a> to force exteragram-style links.
-    """
+    """Convert LidFax and Telegram custom emoji markup to exteraGram links."""
+    if "<emoji" not in text and "<tg-emoji" not in text:
+        return text
+
     try:
         from . import main
 
@@ -147,11 +147,14 @@ def apply_exteragram_emojis(text: str) -> str:
     except Exception:
         return text
 
-    return re.sub(
-        r"<emoji\s+document_id=(\d+)[^>]*>([\s\S]*?)</emoji>",
-        r'<a href="tg://emoji?id=\1">\2</a>',
-        text,
-    )
+    for tag, attribute in (("emoji", "document_id"), ("tg-emoji", "emoji-id")):
+        text = re.sub(
+            rf"""<{tag}\s+{attribute}\s*=\s*(["']?)(\d+)\1(?:\s+[^>]*)?>(.*?)</{tag}>""",
+            r'<a href="tg://emoji?id=\2">\3</a>',
+            text,
+            flags=re.DOTALL,
+        )
+    return text
 
 
 def get_args(message: typing.Union[Message, str]) -> typing.List[str]:
