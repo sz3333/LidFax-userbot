@@ -34,77 +34,15 @@ logger = logging.getLogger(__name__)
 
 class List(InlineUnit):
     def _split_text(self, text: str, max_length: int = 4096) -> typing.List[str]:
-        """
-        Splits text into multiple parts if it exceeds max_length
-        
-        :param text: text to split
-        :param max_length: maximum length per part (default 4096)
-        :return: list of text parts
-        """
-        if len(text) <= max_length:
+        """Use the same entity-aware splitter as normal command responses."""
+        if len(text.encode("utf-16le")) <= max_length * 2:
             return [text]
-        
-        parts = []
-        current_part = ""
-        
-        # Split by lines to avoid breaking in the middle of a line
-        lines = text.split('\n')
-        
-        for line in lines:
-            # If single line is longer than max_length, split it
-            if len(line) > max_length:
-                # If current_part has content, save it first
-                if current_part:
-                    parts.append(current_part)
-                    current_part = ""
-                
-                # Split long line into chunks
-                while len(line) > max_length:
-                    # Try to find space to break at
-                    break_point = line.rfind(' ', 0, max_length)
-                    if break_point == -1:
-                        break_point = max_length
-                    
-                    parts.append(line[:break_point])
-                    line = line[break_point:].lstrip()
-                
-                if line:
-                    current_part = line
-            else:
-                # Check if adding this line would exceed limit
-                if len(current_part) + len(line) + 1 > max_length:
-                    parts.append(current_part)
-                    current_part = line
-                else:
-                    if current_part:
-                        current_part += '\n' + line
-                    else:
-                        current_part = line
-        
-        # Don't forget the last part
-        if current_part:
-            parts.append(current_part)
-        
-        return parts
+        raw, entities = utils.parser.parse(self.sanitise_text(text))
+        return list(utils.smart_split(raw, entities, max_length))
 
     def _expand_strings(self, strings: typing.List[str]) -> typing.List[str]:
-        """
-        Expands strings list by splitting long strings into multiple parts
-        
-        :param strings: original list of strings
-        :return: expanded list with long strings split
-        """
-        expanded = []
-        for string in strings:
-            parts = self._split_text(string)
-            if len(parts) > 1:
-                # Add part indicators
-                for i, part in enumerate(parts, 1):
-                    expanded.append(f"{part}\n\n<i>📄 Part {i}/{len(parts)}</i>")
-            else:
-                expanded.append(string)
-        
-        return expanded
+        # Page numbers already appear in the keyboard. A footer can overflow a page.
+        return [part for text in strings for part in self._split_text(text)]
 
     async def list(
         self,
@@ -190,7 +128,12 @@ class List(InlineUnit):
             return False
 
         # Expand strings that are too long
+        if not all(isinstance(text, str) and text.strip() for text in strings):
+            logger.error("List pages must be non-empty strings")
+            return False
         strings = self._expand_strings(strings)
+        if not strings:
+            return False
 
         if len(strings) > 50:
             logger.warning(
@@ -240,25 +183,6 @@ class List(InlineUnit):
             **({"custom_buttons": custom_buttons} if custom_buttons else {}),
         }
 
-        btn_call_data = utils.rand(10)
-
-        self._custom_map[btn_call_data] = {
-            "handler": functools.partial(
-                self._list_page,
-                unit_id=unit_id,
-            ),
-            **(
-                {"ttl": self._units[unit_id]["ttl"]}
-                if "ttl" in self._units[unit_id]
-                else {}
-            ),
-            **({"always_allow": always_allow} if always_allow else {}),
-            **({"force_me": force_me} if force_me else {}),
-            **({"disable_security": disable_security} if disable_security else {}),
-            **({"perms_map": perms_map} if perms_map else {}),
-            **({"message": message} if isinstance(message, Message) else {}),
-        }
-
         if isinstance(message, Message) and not silent:
             try:
                 status_message = await (
@@ -289,13 +213,13 @@ class List(InlineUnit):
                 await self._client.send_message(message, msg)
 
         try:
-            m = await self._invoke_unit(unit_id, message)
+            sent = await self._invoke_unit(unit_id, message)
         except ChatSendInlineForbiddenError:
             await answer(self.translator.getkey("inline.inline403"))
+            return False
         except Exception:
             logger.exception("Can't send list")
 
-            del self._units[unit_id]
             await answer(
                 self.translator.getkey("inline.invoke_failed_logs").format(
                     utils.escape_html(
@@ -308,27 +232,13 @@ class List(InlineUnit):
 
             return False
 
-        await self._units[unit_id]["future"].wait()
-        del self._units[unit_id]["future"]
-
-        self._units[unit_id]["chat"] = utils.get_chat_id(m)
-        self._units[unit_id]["message_id"] = m.id
-        self._units[unit_id]["inline_message_id"] = getattr(m, "inline_message_id", None)
-
         if isinstance(message, Message) and message.out:
             await message.delete()
 
         if status_message and not message.out:
             await status_message.delete()
 
-        # Return appropriate message instance based on message type
-        # If inline_message_id exists, it's an inline message (edit via inline_message_id)
-        # Otherwise it's a regular bot message (edit via chat_id/message_id)
-        if self._units[unit_id]["inline_message_id"]:
-            return InlineMessage(self, unit_id, self._units[unit_id]["inline_message_id"])
-        else:
-            from .types import BotInlineMessage
-            return BotInlineMessage(self, unit_id, self._units[unit_id]["chat"], self._units[unit_id]["message_id"])
+        return sent
 
     async def _list_page(
         self,
@@ -340,48 +250,49 @@ class List(InlineUnit):
             await self._delete_unit_message(call, unit_id=unit_id)
             return
 
-        if self._units[unit_id]["current_index"] < 0 or page >= len(
-            self._units[unit_id]["strings"]
-        ):
+        unit = self._units.get(unit_id)
+        if not unit or not isinstance(page, int) or not 0 <= page < len(unit["strings"]):
             await call.answer("Can't go to this page", show_alert=True)
             return
 
-        self._units[unit_id]["current_index"] = page
+        previous = unit["current_index"]
+        if previous == page:
+            await call.answer()
+            return
 
+        previous_buttons = unit.get("buttons", [])
+        unit["current_index"] = page
         try:
             await self.bot.edit_message_text(
                 inline_message_id=call.inline_message_id,
-                text=self.sanitise_text(
-                    self._units[unit_id]["strings"][
-                        self._units[unit_id]["current_index"]
-                    ]
-                ),
+                text=self.sanitise_text(unit["strings"][page]),
                 reply_markup=self._list_markup(unit_id),
             )
-            await call.answer()
-        except TelegramRetryAfter as e:
-            wait_time = getattr(e, "retry_after", getattr(e, "timeout", 1))
-            await call.answer(
-                f"Got FloodWait. Wait for {wait_time} seconds",
-                show_alert=True,
-            )
-        except Exception:
-            logger.exception("Exception while trying to edit list")
-            await call.answer("Error occurred", show_alert=True)
+        except Exception as e:
+            unit["current_index"] = previous
+            unit["buttons"] = previous_buttons
+            if isinstance(e, TelegramRetryAfter):
+                wait_time = getattr(e, "retry_after", 1)
+                await call.answer(f"Wait for {wait_time} seconds", show_alert=True)
+            else:
+                logger.exception("Exception while trying to edit list")
+                await call.answer("Error occurred", show_alert=True)
             return
+        await call.answer()
 
     def _list_markup(self, unit_id: str) -> InlineKeyboardMarkup:
         """Generates aiogram markup for `list`"""
         callback = functools.partial(self._list_page, unit_id=unit_id)
-        return self.generate_markup(
+        self._units[unit_id]["buttons"] = (
             self._units[unit_id].get("custom_buttons", [])
             + self.build_pagination(
                 callback=callback,
                 total_pages=len(self._units[unit_id]["strings"]),
                 unit_id=unit_id,
             )
-            + [[{"text": "🔻 Close", "callback": callback, "args": ("close",)}]],
+            + [[{"text": "🔻 Close", "callback": callback, "args": ("close",)}]]
         )
+        return self.generate_markup(unit_id)
 
     async def _list_inline_handler(self, inline_query: InlineQuery):
         try:
@@ -451,6 +362,4 @@ class List(InlineUnit):
                         cache_time=60,
                     )
                 except Exception as e:
-                    if unit["uid"] in self._error_events:
-                        self._error_events[unit["uid"]].set()
-                        self._error_events[unit["uid"]] = e
+                    self._report_inline_error(unit["uid"], e)

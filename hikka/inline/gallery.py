@@ -26,7 +26,7 @@ from aiogram.types import (
     InputMediaPhoto,
     InputTextMessageContent,
 )
-from aiogram.exceptions import TelegramBadRequest, TelegramRetryAfter
+from aiogram.exceptions import TelegramRetryAfter
 from lidfaxtl.errors.rpcerrorlist import ChatSendInlineForbiddenError
 from lidfaxtl.extensions.html import CUSTOM_EMOJIS
 from lidfaxtl.tl.types import Message
@@ -115,7 +115,7 @@ class Gallery(InlineUnit):
             return False
 
         if isinstance(caption, list):
-            caption = ListGalleryHelper(caption)
+            caption = ListGalleryHelper(caption) if caption else ""
 
         if not isinstance(manual_security, bool):
             logger.error(
@@ -182,7 +182,9 @@ class Gallery(InlineUnit):
             return False
 
         if isinstance(next_handler, list):
-            if all(isinstance(i, str) for i in next_handler):
+            if not next_handler:
+                return False
+            if all(isinstance(i, str) and i for i in next_handler):
                 next_handler = ListGalleryHelper(next_handler)
             else:
                 logger.error(
@@ -195,7 +197,6 @@ class Gallery(InlineUnit):
                 return False
 
         unit_id = utils.rand(16)
-        btn_call_data = utils.rand(10)
 
         try:
             if isinstance(next_handler, ListGalleryHelper):
@@ -220,7 +221,6 @@ class Gallery(InlineUnit):
             "uid": unit_id,
             "photo_url": photo_url if isinstance(photo_url, str) else photo_url[0],
             "next_handler": next_handler,
-            "btn_call_data": btn_call_data,
             "photos": [photo_url] if isinstance(photo_url, str) else photo_url,
             "current_index": 0,
             "future": asyncio.Event(),
@@ -234,23 +234,6 @@ class Gallery(InlineUnit):
             **({"perms_map": perms_map} if perms_map else {}),
             **({"message": message} if isinstance(message, Message) else {}),
             **({"custom_buttons": custom_buttons} if custom_buttons else {}),
-        }
-
-        self._custom_map[btn_call_data] = {
-            "handler": functools.partial(
-                self._gallery_page,
-                unit_id=unit_id,
-            ),
-            **(
-                {"ttl": self._units[unit_id]["ttl"]}
-                if "ttl" in self._units[unit_id]
-                else {}
-            ),
-            **({"always_allow": always_allow} if always_allow else {}),
-            **({"force_me": force_me} if force_me else {}),
-            **({"disable_security": disable_security} if disable_security else {}),
-            **({"perms_map": perms_map} if perms_map else {}),
-            **({"message": message} if isinstance(message, Message) else {}),
         }
 
         if isinstance(message, Message) and not silent:
@@ -283,18 +266,14 @@ class Gallery(InlineUnit):
                 await self._client.send_message(message, msg)
 
         try:
-            m = await self._invoke_unit(unit_id, message)
+            sent = await self._invoke_unit(unit_id, message)
         except ChatSendInlineForbiddenError:
             await answer(self.translator.getkey("inline.inline403"))
+            return False
         except Exception:
-            logger.exception("Error sending inline gallery")
-
-            del self._units[unit_id]
-
             if _reattempt:
                 logger.exception("Can't send gallery")
 
-                del self._units[unit_id]
                 await answer(
                     self.translator.getkey("inline.invoke_failed_logs").format(
                         utils.escape_html(
@@ -312,13 +291,6 @@ class Gallery(InlineUnit):
 
             return await self.gallery(**kwargs)
 
-        await self._units[unit_id]["future"].wait()
-        del self._units[unit_id]["future"]
-
-        self._units[unit_id]["chat"] = utils.get_chat_id(m)
-        self._units[unit_id]["message_id"] = m.id
-        self._units[unit_id]["inline_message_id"] = getattr(m, "inline_message_id", None)
-
         if isinstance(message, Message) and message.out:
             await message.delete()
 
@@ -328,14 +300,7 @@ class Gallery(InlineUnit):
         if not isinstance(next_handler, ListGalleryHelper):
             asyncio.ensure_future(self._load_gallery_photos(unit_id))
 
-        # Return appropriate message instance based on message type
-        # If inline_message_id exists, it's an inline message (edit via inline_message_id)
-        # Otherwise it's a regular bot message (edit via chat_id/message_id)
-        if self._units[unit_id]["inline_message_id"]:
-            return InlineMessage(self, unit_id, self._units[unit_id]["inline_message_id"])
-        else:
-            from .types import BotInlineMessage
-            return BotInlineMessage(self, unit_id, self._units[unit_id]["chat"], self._units[unit_id]["message_id"])
+        return sent
 
     async def _call_photo(
         self,
@@ -349,7 +314,7 @@ class Gallery(InlineUnit):
         if isinstance(callback, str):
             photo_url = callback
         elif isinstance(callback, list):
-            photo_url = callback[0]
+            return callback[0] if callback else False
         elif asyncio.iscoroutinefunction(callback):
             photo_url = await callback()
         elif callable(callback):
@@ -378,15 +343,18 @@ class Gallery(InlineUnit):
 
     async def _load_gallery_photos(self, unit_id: str):
         """Preloads photo. Should be called via ensure_future"""
-        unit = self._units[unit_id]
+        unit = self._units.get(unit_id)
+        if not unit:
+            return
 
-        photo_url = await self._call_photo(unit["next_handler"])
-
-        self._units[unit_id]["photos"] += (
-            [photo_url] if isinstance(photo_url, str) else photo_url
-        )
-
-        unit = self._units[unit_id]
+        try:
+            photo_url = await self._call_photo(unit["next_handler"])
+        except Exception:
+            logger.exception("Error preloading gallery photos")
+            return
+        if not photo_url or self._units.get(unit_id) is not unit:
+            return
+        unit["photos"].extend([photo_url] if isinstance(photo_url, str) else photo_url)
 
         if unit.get("preload", False) and len(unit["photos"]) - unit[
             "current_index"
@@ -401,17 +369,16 @@ class Gallery(InlineUnit):
         while True:
             await asyncio.sleep(7)
 
-            unit = self._units[unit_id]
-
-            if unit_id not in self._units or not unit.get("slideshow", False):
+            unit = self._units.get(unit_id)
+            if not unit or not unit.get("slideshow", False):
                 return
 
             if unit["current_index"] + 1 >= len(unit["photos"]) and isinstance(
                 unit["next_handler"],
                 ListGalleryHelper,
             ):
-                del self._units[unit_id]["slideshow"]
-                self._units[unit_id]["current_index"] -= 1
+                unit.pop("slideshow", None)
+                return
 
             await self._gallery_page(
                 call,
@@ -527,59 +494,46 @@ class Gallery(InlineUnit):
             await self._delete_unit_message(call, unit_id=unit_id)
             return
 
-        if page < 0:
+        unit = self._units.get(unit_id)
+        if not unit or not isinstance(page, int) or page < 0:
             await call.answer("No way back")
             return
 
-        if page > len(self._units[unit_id]["photos"]) - 1 and isinstance(
-            self._units[unit_id]["next_handler"], ListGalleryHelper
-        ):
-            await call.answer("No way forward")
+        dynamic = not isinstance(unit["next_handler"], ListGalleryHelper)
+        if page >= len(unit["photos"]) and dynamic:
+            await self._load_gallery_photos(unit_id)
+        if unit_id not in self._units or page >= len(unit["photos"]):
+            await call.answer("Can't load next photo" if dynamic else "No way forward")
             return
 
-        self._units[unit_id]["current_index"] = page
-        if not isinstance(self._units[unit_id]["next_handler"], ListGalleryHelper):
-            if self._units[unit_id]["current_index"] >= len(
-                self._units[unit_id]["photos"]
-            ):
-                await self._load_gallery_photos(unit_id)
+        previous = unit["current_index"]
+        if page == previous:
+            await call.answer()
+            return
 
-            if self._units[unit_id]["current_index"] >= len(
-                self._units[unit_id]["photos"]
-            ):
-                await call.answer("Can't load next photo")
-                return
-
-            if (
-                len(self._units[unit_id]["photos"])
-                - self._units[unit_id]["current_index"]
-                < self._units[unit_id].get("preload", 0) // 2
-            ):
-                logger.debug("Started preload for gallery %s", unit_id)
-                asyncio.ensure_future(self._load_gallery_photos(unit_id))
-
+        previous_buttons = unit.get("buttons", [])
+        unit["current_index"] = page
         try:
             await self.bot.edit_message_media(
                 inline_message_id=call.inline_message_id,
                 media=self._get_current_media(unit_id),
                 reply_markup=self._gallery_markup(unit_id),
             )
-        except TelegramBadRequest:
-            logger.debug("Error fetching photo content, attempting load next one")
-            del self._units[unit_id]["photos"][self._units[unit_id]["current_index"]]
-            self._units[unit_id]["current_index"] -= 1
-            return await self._gallery_page(call, page, unit_id)
-        except TelegramRetryAfter as e:
-            wait_time = getattr(e, "retry_after", getattr(e, "timeout", 1))
-            await call.answer(
-                f"Got FloodWait. Wait for {wait_time} seconds",
-                show_alert=True,
-            )
+        except Exception as e:
+            # A rejected edit does not necessarily mean the photo is invalid.
+            unit["current_index"] = previous
+            unit["buttons"] = previous_buttons
+            unit.pop("slideshow", None)
+            if isinstance(e, TelegramRetryAfter):
+                wait_time = getattr(e, "retry_after", 1)
+                await call.answer(f"Wait for {wait_time} seconds", show_alert=True)
+            else:
+                logger.warning("Gallery edit failed: %s", e)
+                await call.answer("Error occurred", show_alert=True)
             return
-        except Exception:
-            logger.exception("Exception while trying to edit media")
-            await call.answer("Error occurred", show_alert=True)
-            return
+
+        if dynamic and len(unit["photos"]) - page < unit.get("preload", 0) // 2:
+            asyncio.ensure_future(self._load_gallery_photos(unit_id))
 
     def _get_next_photo(self, unit_id: str) -> str:
         """Returns next photo"""
@@ -611,7 +565,7 @@ class Gallery(InlineUnit):
         """Generates aiogram markup for `gallery`"""
         callback = functools.partial(self._gallery_page, unit_id=unit_id)
         unit = self._units[unit_id]
-        return self.generate_markup(
+        self._units[unit_id]["buttons"] = (
             (
                 (
                     unit.get("custom_buttons", [])
@@ -671,6 +625,7 @@ class Gallery(InlineUnit):
                 + [[{"text": "🔻 Close", "callback": callback, "args": ("close",)}]]
             )
         )
+        return self.generate_markup(unit_id)
 
     async def _gallery_inline_handler(self, inline_query: InlineQuery):
         try:
@@ -731,7 +686,7 @@ class Gallery(InlineUnit):
                         ext = None
 
                     args = {
-                        "thumb_url": "https://img.icons8.com/fluency/344/loading.png",
+                        "thumbnail_url": "https://img.icons8.com/fluency/344/loading.png",
                         "caption": self._get_caption(unit["uid"], index=0),
                         "parse_mode": "HTML",
                         "reply_markup": self._gallery_markup(unit["uid"]),
@@ -750,6 +705,4 @@ class Gallery(InlineUnit):
                         cache_time=0,
                     )
                 except Exception as e:
-                    if unit["uid"] in self._error_events:
-                        self._error_events[unit["uid"]].set()
-                        self._error_events[unit["uid"]] = e
+                    self._report_inline_error(unit["uid"], e)

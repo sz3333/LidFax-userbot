@@ -43,6 +43,7 @@ from .gallery import Gallery
 from .list import List
 from .query_gallery import QueryGallery
 from .token_obtainment import TokenObtainment
+from .types import BotInlineMessage, InlineMessage
 from .utils import Utils
 
 logger = logging.getLogger(__name__)
@@ -84,7 +85,7 @@ class InlineManager(
         self._custom_map: typing.Dict[str, callable] = {}
         self.fsm: typing.Dict[str, str] = {}
         self._web_auth_tokens: typing.List[str] = []
-        self._error_events: typing.Dict[str, asyncio.Event] = {}
+        self._error_events: typing.Dict[str, asyncio.Future] = {}
 
         self._markup_ttl = 60 * 60 * 24
         self.init_complete = False
@@ -103,9 +104,13 @@ class InlineManager(
     async def _cleaner(self):
         """Cleans outdated inline units"""
         while True:
+            now = time.time()
             for unit_id, unit in self._units.copy().items():
-                if (unit.get("ttl") or (time.time() + self._markup_ttl)) < time.time():
-                    del self._units[unit_id]
+                if unit.get("ttl", float("inf")) <= now:
+                    await self._unload_unit(unit_id)
+            for key, callback in self._custom_map.copy().items():
+                if callback.setdefault("ttl", now + self._markup_ttl) <= now:
+                    self._custom_map.pop(key, None)
 
             await asyncio.sleep(5)
 
@@ -212,11 +217,11 @@ class InlineManager(
 
     async def _stop(self):
         """Stop the bot"""
-        self._task.cancel()
-        stop_polling = getattr(self._dp, "stop_polling", None)
-        with contextlib.suppress(Exception):
-            stop_polling and stop_polling()
-        self._cleaner_task.cancel()
+        # May be called from inside the polling loop itself.
+        self.init_complete = False
+        for task in (self._task, self._cleaner_task):
+            if task is not None:
+                task.cancel()
 
     def pop_web_auth_token(self, token: str) -> bool:
         """
@@ -232,46 +237,61 @@ class InlineManager(
         self._web_auth_tokens.remove(token)
         return True
 
-    async def _invoke_unit(self, unit_id: str, message: Message) -> Message:
-        event = asyncio.Event()
-        self._error_events[unit_id] = event
+    def _report_inline_error(self, unit_id: str, error: Exception):
+        pending = self._error_events.get(unit_id)
+        if pending is not None and not pending.done():
+            pending.set_result(error)
 
-        q: "InlineResults" = None  # type: ignore  # noqa: F821
-        exception: Exception = None
-
-        async def result_getter():
-            nonlocal unit_id, q
-            with contextlib.suppress(Exception):
-                q = await self._client.inline_query(self.bot_username, unit_id)
-
-        async def event_poller():
-            nonlocal exception
-            await asyncio.wait_for(event.wait(), timeout=10)
-            if self._error_events.get(unit_id):
-                exception = self._error_events[unit_id]
-
-        result_getter_task = asyncio.ensure_future(result_getter())
-        event_poller_task = asyncio.ensure_future(event_poller())
-
-        _, pending = await asyncio.wait(
-            [result_getter_task, event_poller_task],
-            return_when=asyncio.FIRST_COMPLETED,
+    async def _query_unit(self, unit_id: str):
+        """Wait for the client response or an error from the bot answering it."""
+        error = asyncio.get_running_loop().create_future()
+        query = asyncio.ensure_future(
+            self._client.inline_query(self.bot_username, unit_id)
         )
+        self._error_events[unit_id] = error
+        try:
+            done, _ = await asyncio.wait(
+                (query, error), timeout=10, return_when=asyncio.FIRST_COMPLETED
+            )
+            if error in done:
+                raise error.result()
+            if not done:
+                raise asyncio.TimeoutError("Inline query timed out")
+            results = query.result()
+            if not results:
+                raise RuntimeError("No inline query results")
+            return results[0]
+        finally:
+            self._error_events.pop(unit_id, None)
+            error.cancel()
+            query.cancel()
+            await asyncio.gather(query, return_exceptions=True)
 
-        for task in pending:
-            task.cancel()
-
-        self._error_events.pop(unit_id, None)
-
-        if exception:
-            raise exception  # skipcq: PYL-E0702
-
-        if not q:
-            raise Exception("No query results")
-
-        return await q[0].click(
-            utils.get_chat_id(message) if isinstance(message, Message) else message,
-            reply_to=(
-                message.reply_to_msg_id if isinstance(message, Message) else None
-            ),
-        )
+    async def _invoke_unit(
+        self, unit_id: str, message: typing.Union[Message, int]
+    ) -> typing.Union[InlineMessage, BotInlineMessage]:
+        unit = self._units[unit_id]
+        try:
+            result = await self._query_unit(unit_id)
+            sent = await result.click(
+                utils.get_chat_id(message) if isinstance(message, Message) else message,
+                reply_to=message.reply_to_msg_id if isinstance(message, Message) else None,
+            )
+            unit["chat"] = utils.get_chat_id(sent)
+            unit["message_id"] = sent.id
+            # Feedback may arrive before click() returns or may be disabled entirely.
+            if not getattr(sent, "inline_message_id", None):
+                with contextlib.suppress(asyncio.TimeoutError):
+                    await asyncio.wait_for(unit["future"].wait(), timeout=10)
+            unit.pop("future", None)
+            inline_id = unit.get("inline_message_id") or getattr(
+                sent, "inline_message_id", None
+            )
+            unit["inline_message_id"] = inline_id
+            unit.setdefault("ttl", time.time() + self._markup_ttl)
+            if inline_id:
+                return InlineMessage(self, unit_id, inline_id)
+            return BotInlineMessage(self, unit_id, unit["chat"], sent.id)
+        except (Exception, asyncio.CancelledError):
+            self._units.pop(unit_id, None)
+            raise

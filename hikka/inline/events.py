@@ -50,7 +50,7 @@ class Events(InlineUnit):
 
     async def _inline_handler(self, inline_query: AiogramInlineQuery):
         """Inline query handler (forms' calls)"""
-        if not (query := inline_query.query):
+        if not (query := inline_query.query.strip()):
             await self._query_help(inline_query)
             return
 
@@ -361,7 +361,7 @@ class Events(InlineUnit):
     ):
         query = chosen_inline_query.query
 
-        if not query:
+        if not query or not query.strip():
             return
 
         for unit_id, unit in self._units.items():

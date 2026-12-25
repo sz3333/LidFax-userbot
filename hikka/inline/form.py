@@ -125,28 +125,12 @@ class Form(InlineUnit):
         }
 
         try:
-            m = await self._invoke_unit(unit_id, message)
+            return await self._invoke_unit(unit_id, message)
         except ChatSendInlineForbiddenError:
             return False
         except Exception:
             logger.exception("Can't send form")
             return False
-
-        await self._units[unit_id]["future"].wait()
-        del self._units[unit_id]["future"]
-
-        self._units[unit_id]["chat"] = utils.get_chat_id(m)
-        self._units[unit_id]["message_id"] = m.id
-        self._units[unit_id]["inline_message_id"] = getattr(m, "inline_message_id", None)  # 💫 фикс для кнопок
-
-        # Return appropriate message instance based on message type
-        # If inline_message_id exists, it's an inline message (edit via inline_message_id)
-        # Otherwise it's a regular bot message (edit via chat_id/message_id)
-        if self._units[unit_id]["inline_message_id"]:
-            return InlineMessage(self, unit_id, self._units[unit_id]["inline_message_id"])
-        else:
-            from .types import BotInlineMessage
-            return BotInlineMessage(self, unit_id, self._units[unit_id]["chat"], self._units[unit_id]["message_id"])
 
     async def _form_inline_handler(self, inline_query: InlineQuery):
         try:
@@ -310,4 +294,5 @@ class Form(InlineUnit):
                     cache_time=0,
                 )
         except Exception as e:
-            logger.warning(f"Inline form error: {e}")
+            self._report_inline_error(form["uid"], e)
+            logger.warning("Inline form error: %s", e)

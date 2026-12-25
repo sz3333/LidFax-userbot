@@ -7,6 +7,7 @@
 import asyncio
 import contextlib
 import functools
+import inspect
 import io
 import itertools
 import logging
@@ -20,7 +21,7 @@ from aiogram.types import (
     CallbackQuery,
     InlineKeyboardButton,
     InlineKeyboardMarkup,
-    InputFile,
+    BufferedInputFile,
     WebAppInfo,
     InputMediaAnimation,
     InputMediaAudio,
@@ -45,6 +46,8 @@ class Utils(InlineUnit):
     def _generate_markup(
         self,
         markup_obj: typing.Optional[typing.Union[HikkaReplyMarkup, str]],
+        *,
+        standalone: bool = True,
     ) -> typing.Optional[InlineKeyboardMarkup]:
         """Generate markup for form or list of `dict`s"""
         if not markup_obj:
@@ -63,7 +66,7 @@ class Utils(InlineUnit):
 
         map_ = self._normalize_markup(map_)
 
-        setup_callbacks = False
+        standalone = standalone and not isinstance(markup_obj, str)
 
         for row in map_:
             for button in row:
@@ -98,7 +101,6 @@ class Utils(InlineUnit):
 
                 if "callback" in button and "_callback_data" not in button:
                     button["_callback_data"] = utils.rand(30)
-                    setup_callbacks = True
 
                 if "input" in button and "_switch_query" not in button:
                     button["_switch_query"] = utils.rand(10)
@@ -128,7 +130,8 @@ class Utils(InlineUnit):
                                 callback_data=button["_callback_data"],
                             )
                         ]
-                        if setup_callbacks:
+                        # Unit buttons are already routed by the unit's own button list.
+                        if standalone:
                             self._custom_map[button["_callback_data"]] = {
                                 "handler": button["callback"],
                                 **(
@@ -221,7 +224,7 @@ class Utils(InlineUnit):
     generate_markup = _generate_markup
     
     async def _close_unit_handler(self, call: InlineCall):
-        return await self._client.delete_messages(call._units.get(call.unit_id).get('chat'), call._units.get(call.unit_id).get('message_id'))
+        return await call.delete()
 
     async def _unload_unit_handler(self, call: InlineCall):
         await call.unload()
@@ -361,21 +364,19 @@ class Utils(InlineUnit):
             logger.error("You passed two or more exclusive parameters simultaneously")
             return False
 
-        if unit_id is not None and unit_id in self._units:
-            unit = self._units[unit_id]
+        unit = self._units.get(unit_id, {})
 
-            unit["buttons"] = reply_markup
-
-            if isinstance(force_me, bool):
-                unit["force_me"] = force_me
-
-            if isinstance(disable_security, bool):
-                unit["disable_security"] = disable_security
-
-            if isinstance(always_allow, list):
-                unit["always_allow"] = always_allow
-        else:
-            unit = {}
+        def commit_edit():
+            # Keep the original buttons active until Telegram accepts the edit.
+            if unit:
+                unit["buttons"] = reply_markup
+                if isinstance(force_me, bool):
+                    unit["force_me"] = force_me
+                if isinstance(disable_security, bool):
+                    unit["disable_security"] = disable_security
+                if isinstance(always_allow, list):
+                    unit["always_allow"] = always_allow
+            return True
 
         if not chat_id or not message_id:
             inline_message_id = (
@@ -413,7 +414,9 @@ class Utils(InlineUnit):
             media.name = "upload.mp4"
 
         if isinstance(media, io.BytesIO):
-            media = InputFile(media)
+            media = BufferedInputFile(
+                media.getvalue(), filename=getattr(media, "name", "upload")
+            )
 
         if file:
             media = InputMediaDocument(media=media, caption=text, parse_mode="HTML")
@@ -422,7 +425,7 @@ class Utils(InlineUnit):
         elif audio:
             if isinstance(audio, dict):
                 media = InputMediaAudio(
-                    audio["url"],
+                    media=audio["url"],
                     title=audio.get("title"),
                     performer=audio.get("performer"),
                     duration=audio.get("duration"),
@@ -431,7 +434,7 @@ class Utils(InlineUnit):
                 )
             else:
                 media = InputMediaAudio(
-                    audio,
+                    media=audio,
                     caption=text,
                     parse_mode="HTML",
                 )
@@ -440,6 +443,7 @@ class Utils(InlineUnit):
         elif gif:
             media = InputMediaAnimation(media=media, caption=text, parse_mode="HTML")
 
+        markup = self.generate_markup(reply_markup, standalone=not unit)
         if media is None and text is None and reply_markup:
             try:
                 await self.bot.edit_message_reply_markup(
@@ -448,12 +452,12 @@ class Utils(InlineUnit):
                         if inline_message_id
                         else {"chat_id": chat_id, "message_id": message_id}
                     ),
-                    reply_markup=self.generate_markup(reply_markup),
+                    reply_markup=markup,
                 )
             except Exception:
                 return False
 
-            return True
+            return commit_edit()
 
         if media is None and text is None:
             logger.error("You must pass either `text` or `media` or `reply_markup`")
@@ -470,11 +474,7 @@ class Utils(InlineUnit):
                     ),
                     parse_mode="HTML",
                     disable_web_page_preview=disable_web_page_preview,
-                    reply_markup=self.generate_markup(
-                        reply_markup
-                        if isinstance(reply_markup, list)
-                        else unit.get("buttons", [])
-                    ),
+                    reply_markup=markup,
                 )
             except TelegramRetryAfter as e:
                 wait_time = getattr(e, "retry_after", getattr(e, "timeout", 1))
@@ -512,20 +512,16 @@ class Utils(InlineUnit):
                                 else {"chat_id": chat_id, "message_id": message_id}
                             ),
                             parse_mode="HTML",
-                            reply_markup=self.generate_markup(
-                                reply_markup
-                                if isinstance(reply_markup, list)
-                                else unit.get("buttons", [])
-                            ),
+                            reply_markup=markup,
                         )
                     except Exception:
                         return False
                     else:
-                        return True
+                        return commit_edit()
                 # Unknown bad request
                 raise
             else:
-                return True
+                return commit_edit()
 
         try:
             await self.bot.edit_message_media(
@@ -535,11 +531,7 @@ class Utils(InlineUnit):
                     else {"chat_id": chat_id, "message_id": message_id}
                 ),
                 media=media,
-                reply_markup=self.generate_markup(
-                    reply_markup
-                    if isinstance(reply_markup, list)
-                    else unit.get("buttons", [])
-                ),
+                reply_markup=markup,
             )
         except TelegramRetryAfter as e:
             wait_time = getattr(e, "retry_after", getattr(e, "timeout", 1))
@@ -547,7 +539,7 @@ class Utils(InlineUnit):
             await asyncio.sleep(wait_time)
             return await self._edit_unit(**utils.get_kwargs())
         else:
-            return True
+            return commit_edit()
 
     async def _delete_unit_message(
         self,
@@ -557,55 +549,43 @@ class Utils(InlineUnit):
         message_id: typing.Optional[int] = None,
     ) -> bool:
         """Params `self`, `unit_id` are for internal use only, do not try to pass them"""
+        unit_id = unit_id or getattr(call, "unit_id", None)
+        unit = self._units.get(unit_id, {})
         if getattr(getattr(call, "message", None), "chat", None):
-            try:
-                await self.bot.delete_message(
-                    chat_id=call.message.chat.id,
-                    message_id=call.message.message_id,
-                )
-            except Exception:
-                return False
+            chat_id = call.message.chat.id
+            message_id = call.message.message_id
 
-            return True
-
-        if chat_id and message_id:
-            try:
+        try:
+            if chat_id and message_id:
                 await self.bot.delete_message(chat_id=chat_id, message_id=message_id)
-            except Exception:
-                return False
-
-            return True
-
-        if not unit_id and hasattr(call, "unit_id") and call.unit_id:
-            unit_id = call.unit_id
-
-        try:
-            message_id, peer, _, _ = resolve_inline_message_id(
-                self._units[unit_id]["inline_message_id"]
-            )
-
-            await self._client.delete_messages(peer, [message_id])
-            await self._unload_unit(unit_id)
-        except Exception:
-            return False
-
-        return True
-
-    async def _unload_unit(self, unit_id: str) -> bool:
-        """Params `self`, `unit_id` are for internal use only, do not try to pass them"""
-        try:
-            if "on_unload" in self._units[unit_id] and callable(
-                self._units[unit_id]["on_unload"]
-            ):
-                self._units[unit_id]["on_unload"]()
-
-            if unit_id in self._units:
-                del self._units[unit_id]
+            elif unit.get("inline_message_id"):
+                message_id, peer, _, _ = resolve_inline_message_id(unit["inline_message_id"])
+                await self._client.delete_messages(peer, [message_id])
+            elif unit.get("chat") and unit.get("message_id"):
+                await self._client.delete_messages(unit["chat"], [unit["message_id"]])
             else:
                 return False
         except Exception:
+            logger.exception("Could not delete inline message")
             return False
 
+        if unit_id:
+            await self._unload_unit(unit_id)
+        return True
+
+    async def _unload_unit(self, unit_id: str) -> bool:
+        """Drop a unit exactly once even if its cleanup callback fails."""
+        unit = self._units.pop(unit_id, None)
+        if unit is None:
+            return False
+        if callable(unit.get("on_unload")):
+            try:
+                result = unit["on_unload"]()
+                if inspect.isawaitable(result):
+                    await result
+            except Exception:
+                logger.exception("Inline unit cleanup failed")
+                return False
         return True
 
     def build_pagination(
