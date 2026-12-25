@@ -6,7 +6,7 @@ preview = true
 name = "hikka"
 version = "1.6.9"
 description = "Telegram userbot focused on developer convenience"
-authors = ["codrago, t.me/DepositUser"]
+authors = ["LidF1x"]
 license = "GNU AGPLv3"
 readme = "README.md"
 

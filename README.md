@@ -7,6 +7,8 @@ WARNING! OUTDATED
 <a href="#"><img src="https://img.shields.io/github/forks/sz3333/LidFax-userbot?style=flat"/></a>
 <a href="#"><img src="https://img.shields.io/github/stars/sz3333/LidFax-userbot"/></a>&nbsp;<a href="https://github.com/psf/black"><img src="https://img.shields.io/badge/code%20style-black-000000.svg" alt="Code style: black"></a><br>
 
+**LidFax maintainer:** LidF1x
+
 ### Disclaimer
 
 > Even though LidFax has extended security measures for scam-modules protection, flood-based account restrictions protection and others, it still may cause damage to server / account if you install module from untrusted developer. Please, consider downloading modules exceptionally from official repository or from trusted developers. If you are not sure about whether module is safe or not, please, DO NOT INSTALL IT. Same goes for unknown commands (.terminal, .e, .eval, .ec, .ecpp, etc.). You have been warned.

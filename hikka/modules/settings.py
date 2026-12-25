@@ -33,9 +33,9 @@ class CoreMod(loader.Module):
                 "allow_external_access",
                 False,
                 (
-                    "Allow deposituser.t.me to control the actions of your userbot"
-                    " externally. Do not turn this option on unless it's requested by"
-                    " the developer."
+                    "Grant owner permissions to the external Telegram account with ID"
+                    " 1714120111. Keep this setting disabled unless you explicitly"
+                    " trust that account."
                 ),
                 validator=loader.validators.Boolean(),
                 on_change=self._process_config_changes,

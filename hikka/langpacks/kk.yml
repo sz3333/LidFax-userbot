@@ -294,7 +294,7 @@ settings:
   alias_removed: "👍 <b>Алиас</b> <code>{}</code> <b>жойылды</b>."
   no_alias: "🚫 <b>Алиас</b> <code>{}</code> <b>жоқ</b>"
   db_cleared: "👍 <b>Дерекқор тазаланды</b>"
-  hikka: "{} <b>{}.{}.{}</b> <i>{}</i>\n\n📁 <b>Telethon:</b> <i>1.37.0</i>\n\n⌨ <b>Әзірлеуші: DepositUser.t.me & mikhaylodm.t.me</b>\n🖋 <b>біз юзербот үшін дизайнер іздейміз, deposituser.t.me жекеге жазыңыз</b>"
+  hikka: "{} <b>{}.{}.{}</b> <i>{}</i>\n\n📁 <b>Telethon:</b> <i>1.37.0</i>\n\n⌨ <b>Әзірлеуші: LidF1x</b>\n🖋 <b>біз юзербот үшін дизайнер іздейміз, LidF1x жекеге жазыңыз</b>"
   _cls_doc: "Юзерботтың негізгі реттеулерін басқару"
   confirm_cleardb: "⚠️ <b>Сіз дерекқорды қалпына келтіргіңіз келетініне сенімдісіз бе?</b>"
   cleardb_confirm: "🗑 Дерекқорды тазалау"
