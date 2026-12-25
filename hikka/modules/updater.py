@@ -14,7 +14,7 @@ import time
 import typing
 
 import git
-from git import GitCommandError, Repo
+from git import Repo
 from lidfaxtl.extensions.html import CUSTOM_EMOJIS
 from lidfaxtl.tl.functions.messages import (
     GetDialogFiltersRequest,
@@ -33,7 +33,12 @@ logger = logging.getLogger(__name__)
 class UpdaterMod(loader.Module):
     """Updates itself"""
 
-    strings = {"name": "Updater"}
+    strings = {"name": "Updater", "up_to_date": "✅ LidFax is up to date"}
+    strings_ru = {"up_to_date": "✅ Уже установлена последняя версия LidFax"}
+    strings_tm = {"up_to_date": "✅ LidFax-yň iň soňky wersiýasy gurnalan"}
+    strings_de = {"up_to_date": "✅ LidFax ist auf dem neuesten Stand"}
+    strings_kk = {"up_to_date": "✅ LidFax-тың соңғы нұсқасы орнатылған"}
+    strings_ua = {"up_to_date": "✅ Установлено останню версію LidFax"}
 
     def __init__(self):
         self.config = loader.ModuleConfig(
@@ -159,92 +164,101 @@ class UpdaterMod(loader.Module):
         
         restart()
 
-    async def download_common(self):
-        try:
-            repo = Repo(os.path.dirname(utils.get_base_dir()))
-            origin = repo.remote("origin")
-            r = origin.pull()
-            new_commit = repo.head.commit
-            for info in r:
-                if info.old_commit:
-                    for d in new_commit.diff(info.old_commit):
-                        if d.b_path == "requirements.txt":
-                            return True
-            return False
-        except git.exc.InvalidGitRepositoryError:
-            repo = Repo.init(os.path.dirname(utils.get_base_dir()))
-            origin = repo.create_remote("origin", self.config["GIT_ORIGIN_URL"])
-            origin.fetch()
-            repo.create_head("master", origin.refs.master)
-            repo.heads.master.set_tracking_branch(origin.refs.master)
-            repo.heads.master.checkout(True)
-            return False
+    @staticmethod
+    def _update_refs(repo):
+        tracking = repo.active_branch.tracking_branch()
+        if tracking is None:
+            raise ValueError("The current branch has no upstream")
+        repo.remote(tracking.remote_name).fetch()
+        return repo.head.commit, tracking.commit
+
+    @classmethod
+    def _preview_update(cls):
+        with Repo(os.path.dirname(utils.get_base_dir())) as repo:
+            return cls._update_refs(repo)
+
+    @classmethod
+    def _download_update(cls):
+        with Repo(os.path.dirname(utils.get_base_dir())) as repo:
+            current, upcoming = cls._update_refs(repo)
+            if current == upcoming:
+                return False, False
+
+            requirements_changed = any(
+                "requirements.txt" in (change.a_path, change.b_path)
+                for change in current.diff(upcoming)
+            )
+            repo.git.merge("--ff-only", upcoming.hexsha)
+            return True, requirements_changed
 
     @staticmethod
     def req_common():
-        # Now we have downloaded new code, install requirements
-        logger.debug("Installing new requirements...")
-        try:
-            subprocess.run(
-                [
-                    sys.executable,
-                    "-m",
-                    "pip",
-                    "install",
-                    "-r",
-                    os.path.join(
-                        os.path.dirname(utils.get_base_dir()),
-                        "requirements.txt",
-                    ),
-                    "--user",
-                ],
-                check=True,
-            )
-        except subprocess.CalledProcessError:
-            logger.exception("Req install failed")
+        command = [
+            sys.executable,
+            "-m",
+            "pip",
+            "install",
+            "-r",
+            os.path.join(os.path.dirname(utils.get_base_dir()), "requirements.txt"),
+        ]
+        if sys.prefix == sys.base_prefix:
+            command.append("--user")
+        subprocess.run(command, check=True)
+
+    async def _update_failed(self, message, error):
+        logger.exception("LidFax update failed")
+        if isinstance(error, git.exc.GitCommandNotFound):
+            reason = "Git was not found. Install Git and restart LidFax."
+        elif isinstance(error, git.exc.InvalidGitRepositoryError):
+            reason = "This installation has no Git checkout. Set up a checkout that tracks the LidFax repository."
+        elif isinstance(error, subprocess.CalledProcessError):
+            reason = "Dependency installation failed. Check the LidFax log for details."
+        else:
+            reason = "Check the LidFax log for details."
+        await utils.answer(message, f"<b>Update failed.</b> {reason}")
 
     @loader.command()
     async def update(self, message: Message):
-        try:
-            args = utils.get_args_raw(message)
-            current = utils.get_git_hash()
-            upcoming = next(
-                git.Repo().iter_commits(f"origin/{version.branch}", max_count=1)
-            ).hexsha
-            if (
-                "-f" in args
-                or not self.inline.init_complete
-                or not await self.inline.form(
-                    message=message,
-                    text=(
-                        self.strings("update_confirm").format(
-                            current, current[:8], upcoming, upcoming[:8]
-                        )
-                        if upcoming != current
-                        else self.strings("no_update")
-                    ),
-                    reply_markup=[
-                        {
-                            "text": self.strings("btn_update"),
-                            "callback": self.inline_update,
-                        },
-                        {"text": self.strings("cancel"), "action": "close"},
-                    ],
-                )
-            ):
-                raise
-        except Exception:
+        args = (utils.get_args_raw(message) or "").split()
+        if "-f" in args or not self.inline.init_complete:
             await self.inline_update(message)
-            
-    async def inline_update(
-        self,
-        msg_obj: typing.Union[InlineCall, Message],
-        hard: bool = False,
-    ):
-        # We don't really care about asyncio at this point, as we are shutting down
-        if hard:
-            os.system(f"cd {utils.get_base_dir()} && cd .. && git reset --hard HEAD")
+            return
 
+        if "LAVHOST" in os.environ:
+            if not await self.inline.form(
+                message=message,
+                text=self.strings("no_update"),
+                reply_markup=[
+                    {"text": self.strings("btn_update"), "callback": self.inline_update},
+                    {"text": self.strings("cancel"), "action": "close"},
+                ],
+            ):
+                await self.inline_update(message)
+            return
+
+        try:
+            current, upcoming = await asyncio.to_thread(self._preview_update)
+        except (git.exc.GitError, OSError, ValueError, TypeError) as error:
+            await self._update_failed(message, error)
+            return
+
+        if current == upcoming:
+            await utils.answer(message, self.strings("up_to_date"))
+            return
+
+        if not await self.inline.form(
+            message=message,
+            text=self.strings("update_confirm").format(
+                current.hexsha, current.hexsha[:8], upcoming.hexsha, upcoming.hexsha[:8]
+            ),
+            reply_markup=[
+                {"text": self.strings("btn_update"), "callback": self.inline_update},
+                {"text": self.strings("cancel"), "action": "close"},
+            ],
+        ):
+            await self.inline_update(message)
+
+    async def inline_update(self, msg_obj: typing.Union[InlineCall, Message]):
         try:
             if "LAVHOST" in os.environ:
                 msg_obj = await utils.answer(
@@ -266,21 +280,26 @@ class UpdaterMod(loader.Module):
             with contextlib.suppress(Exception):
                 msg_obj = await utils.answer(msg_obj, self.strings("downloading"))
 
-            req_update = await self.download_common()
+            changed, req_update = await asyncio.to_thread(self._download_update)
+            if not changed:
+                await utils.answer(msg_obj, self.strings("up_to_date"))
+                return
 
             with contextlib.suppress(Exception):
                 msg_obj = await utils.answer(msg_obj, self.strings("installing"))
 
             if req_update:
-                self.req_common()
+                await asyncio.to_thread(self.req_common)
 
             await self.restart_common(msg_obj)
-        except GitCommandError:
-            if not hard:
-                await self.inline_update(msg_obj, True)
-                return
-
-            logger.critical("Got update loop. Update manually via .terminal")
+        except (
+            git.exc.GitError,
+            OSError,
+            ValueError,
+            TypeError,
+            subprocess.CalledProcessError,
+        ) as error:
+            await self._update_failed(msg_obj, error)
 
     @loader.command()
     async def source(self, message: Message):
