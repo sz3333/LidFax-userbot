@@ -397,7 +397,7 @@ class TestMod(loader.Module):
             "☃️ Your LidFax logs will appear in this chat",
             silent=True,
             invite_bot=True,
-            avatar=" https://files.catbox.moe/mkjsdu.jpg",
+            avatar="https://files.catbox.moe/mkjsdu.jpg",
         )
 
         self.logchat = int(f"-100{chat.id}")

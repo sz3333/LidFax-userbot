@@ -20,7 +20,7 @@ from lidfaxtl.tl.functions.messages import (
     GetDialogFiltersRequest,
     UpdateDialogFilterRequest,
 )
-from lidfaxtl.tl.types import DialogFilter, Message
+from lidfaxtl.tl.types import DialogFilter, Message, TextWithEntities
 
 from .. import loader, main, utils, version
 from .._internal import restart
@@ -303,13 +303,14 @@ class UpdaterMod(loader.Module):
             await self._add_folder()
         except Exception:
             logger.exception("Failed to add folder!")
+            return
 
         self.set("do_not_create", True)
 
     async def _add_folder(self):
-        folders = await self._client(GetDialogFiltersRequest())
-
-        if any(getattr(folder, "title", None) == "hikka" for folder in folders):
+        result = await self._client(GetDialogFiltersRequest())
+        folders = getattr(result, "filters", result)
+        if utils.find_lidfax_folder(folders) is not None:
             return
 
         try:
@@ -323,76 +324,69 @@ class UpdaterMod(loader.Module):
         except ValueError:
             folder_id = 2
 
-        try:
-            await self._client(
-                UpdateDialogFilterRequest(
+        await self._client(
+            UpdateDialogFilterRequest(
+                folder_id,
+                DialogFilter(
                     folder_id,
-                    DialogFilter(
-                        folder_id,
-                        title="lidf1x",
-                        pinned_peers=(
-                            [
-                                await self._client.get_input_entity(
-                                    self._client.loader.inline.bot_id
-                                )
-                            ]
-                            if self._client.loader.inline.init_complete
-                            else []
-                        ),
-                        include_peers=[
-                            await self._client.get_input_entity(dialog.entity)
-                            async for dialog in self._client.iter_dialogs(
-                                None,
-                                ignore_migrated=True,
+                    title=TextWithEntities(text="lidf1x", entities=[]),
+                    pinned_peers=(
+                        [
+                            await self._client.get_input_entity(
+                                self._client.loader.inline.bot_id
                             )
-                            if dialog.name
-                            in {
-                                "lidf1x-logs",
-                                "lidf1x-onload",
-                                "lidf1x-assets",
-                                "lidf1x-backups",
-                                "lidf1x-acc-switcher",
-                                "silent-tags",
-                            }
-                            and dialog.is_channel
-                            and (
-                                dialog.entity.participants_count == 1
-                                or dialog.entity.participants_count == 2
-                                and dialog.name in {"hikka-logs", "silent-tags"}
-                            )
-                            or (
-                                self._client.loader.inline.init_complete
-                                and dialog.entity.id
-                                == self._client.loader.inline.bot_id
-                            )
-                            or dialog.entity.id
-                            in [
-                                1554874075,
-                                1697279580,
-                                1679998924,
-                                2410964167,
-                            ]  # official heroku chats
-                        ],
-                        emoticon="🐱",
-                        exclude_peers=[],
-                        contacts=False,
-                        non_contacts=False,
-                        groups=False,
-                        broadcasts=False,
-                        bots=False,
-                        exclude_muted=False,
-                        exclude_read=False,
-                        exclude_archived=False,
+                        ]
+                        if self._client.loader.inline.init_complete
+                        else []
                     ),
-                )
+                    include_peers=[
+                        await self._client.get_input_entity(dialog.entity)
+                        async for dialog in self._client.iter_dialogs(
+                            None,
+                            ignore_migrated=True,
+                        )
+                        if dialog.name
+                        in {
+                            "lidf1x-logs",
+                            "lidf1x-onload",
+                            "lidf1x-assets",
+                            "lidf1x-backups",
+                            "lidf1x-acc-switcher",
+                            "silent-tags",
+                        }
+                        and dialog.is_channel
+                        and (
+                            dialog.entity.participants_count == 1
+                            or dialog.entity.participants_count == 2
+                            and dialog.name in {"hikka-logs", "lidf1x-logs", "silent-tags"}
+                        )
+                        or (
+                            self._client.loader.inline.init_complete
+                            and dialog.entity.id
+                            == self._client.loader.inline.bot_id
+                        )
+                        or dialog.entity.id
+                        in [
+                            1554874075,
+                            1697279580,
+                            1679998924,
+                            2410964167,
+                        ]  # official heroku chats
+                    ],
+                    emoticon="🐱",
+                    exclude_peers=[],
+                    contacts=False,
+                    non_contacts=False,
+                    groups=False,
+                    broadcasts=False,
+                    bots=False,
+                    exclude_muted=False,
+                    exclude_read=False,
+                    exclude_archived=False,
+                ),
             )
-        except Exception:
-            logger.critical(
-                "Can't create LidFax folder. Possible reasons are:\n"
-                "- User reached the limit of folders in Telegram\n"
-                "- User got floodwait\n"
-                "Ignoring error and adding folder addition to ignore list"
-            )
+        )
+        self._db.set("lidfax.folder", "created_id", folder_id)
 
     async def update_complete(self):
         logger.debug("Self update successful! Edit message")

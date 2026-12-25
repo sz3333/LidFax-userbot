@@ -101,7 +101,7 @@ IS_SERV00 = "serv00" in socket.gethostname()
 IS_AEZA = "aeza" in socket.gethostname()
 IS_HYSTERIA = "HYSTERIA" in os.environ
 IS_REWHOST = "RewHost" in socket.gethostname()
-IS_PROOTDISTRO = "PRoot-Distro" in os.popen("uname -a").read() or "PROOTDISTRO_NAME" in os.environ
+IS_PROOTDISTRO = (os.name != "nt" and "PRoot-Distro" in os.popen("uname -a").read()) or "PROOTDISTRO_NAME" in os.environ
 IS_WSL = False
 with contextlib.suppress(Exception):
     from platform import uname
@@ -804,9 +804,11 @@ class Hikka:
         try:
             import git
 
-            repo = git.Repo()
-
             build = utils.get_git_hash()
+            if not build:
+                logging.info("LidFax started from a source archive")
+                return
+            repo = git.Repo()
             diff = repo.git.log([f"HEAD..origin/{version.branch}", "--oneline"])
             upd = "Update required" if diff else "Up-to-date"
 

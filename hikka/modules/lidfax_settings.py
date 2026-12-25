@@ -100,15 +100,14 @@ class LidFaxSettingsMod(loader.Module):
 
         await fw_protect()
 
-        folders = await self._client(GetDialogFiltersRequest())
-
-        if any(folder.title == "lidfax" for folder in folders):
-            folder_id = max(
-                folders,
-                key=lambda x: x.id,
-            ).id
-            await fw_protect()
-            await self._client(UpdateDialogFilterRequest(id=folder_id))
+        created_id = self._db.get("lidfax.folder", "created_id", None)
+        if created_id is not None:
+            result = await self._client(GetDialogFiltersRequest())
+            folders = getattr(result, "filters", result)
+            owned = [item for item in folders if getattr(item, "id", None) == created_id]
+            if utils.find_lidfax_folder(owned) is not None:
+                await fw_protect()
+                await self._client(UpdateDialogFilterRequest(id=created_id))
 
         for handler in logging.getLogger().handlers:
             handler.setLevel(logging.CRITICAL)

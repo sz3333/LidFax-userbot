@@ -642,12 +642,15 @@ async def set_avatar(
     :return: True if avatar was set, False otherwise
     """
     if isinstance(avatar, str) and check_url(avatar):
-        f = (
-            await run_sync(
-                requests.get,
-                avatar,
-            )
-        ).content
+        try:
+            response = await run_sync(requests.get, avatar.strip(), timeout=10)
+            response.raise_for_status()
+        except requests.RequestException as exc:
+            logger.debug("Avatar download skipped: %s", type(exc).__name__)
+            return False
+        if response.headers.get("Content-Type", "").startswith("text/"):
+            return False
+        f = response.content
     elif isinstance(avatar, bytes):
         f = avatar
     else:
@@ -708,6 +711,14 @@ async def invite_inline_bot(
                 rank="LidFax",
             )
         )
+
+
+def find_lidfax_folder(folders):
+    for folder in folders:
+        title = getattr(folder, "title", "")
+        if getattr(title, "text", title) in ("lidf1x", "lidfax", "hikka"):
+            return folder
+    return None
 
 
 async def asset_channel(
@@ -802,12 +813,8 @@ async def asset_channel(
         if _folder != "hikka":
             raise NotImplementedError
 
-        folders = await client(GetDialogFiltersRequest())
-
-        try:
-            folder = next(folder for folder in folders if folder.title == "hikka")
-        except Exception:
-            folder = None
+        result = await client(GetDialogFiltersRequest())
+        folder = find_lidfax_folder(getattr(result, "filters", result))
 
         if folder is not None and not any(
             peer.id == getattr(folder_peer, "channel_id", None)

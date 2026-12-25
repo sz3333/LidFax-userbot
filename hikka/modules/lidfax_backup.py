@@ -32,10 +32,11 @@ class LidFaxBackupMod(loader.Module):
 
     async def client_ready(self):
         if not self.get("period"):
-            await self.inline.bot.send_photo(
+            prompt = self.strings("period").replace("<b>", "").replace("</b>", "")
+            await self.inline.bot.send_message(
                 self.tg_id,
-                photo="https://raw.githubusercontent.com/Midga3/LidFax-userbot/refs/heads/stable/assets/unit_alpha.png",
-                caption=self.strings("period"),
+                text=prompt,
+                parse_mode=None,
                 reply_markup=self.inline.generate_markup(
                     utils.chunks(
                         [
@@ -67,7 +68,7 @@ class LidFaxBackupMod(loader.Module):
             silent=True,
             archive=True,
             avatar="https://files.catbox.moe/38pbzg.jpg",
-            _folder="LidFax",
+            _folder="hikka",
             invite_bot=True,
         )
 

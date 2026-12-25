@@ -13,8 +13,6 @@ import asyncio
 import aiohttp
 import io
 import inspect
-import subprocess
-import sys
 import ssl
 from typing import Optional, Dict, List
 
@@ -362,20 +360,7 @@ class FHeta(loader.Module):
                 pass
 
         asyncio.create_task(self._sync_loop())
-        asyncio.create_task(self._certifi_loop())
 
-    async def _certifi_loop(self):
-        while True:
-            try:
-                import certifi
-                assert certifi.__version__ == "2024.08.30"
-            except (ImportError, AssertionError):
-                await asyncio.to_thread(
-                    subprocess.check_call,
-                    [sys.executable, "-m", "pip", "install", "certifi==2024.8.30"]
-                )
-            await asyncio.sleep(60)
-            
     async def _sync_loop(self):
         tracked = True
         timeout = aiohttp.ClientTimeout(total=5)

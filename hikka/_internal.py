@@ -67,7 +67,7 @@ def restart():
     else:
         os.environ["HIKKA_DO_NOT_RESTART2"] = "1"
 
-    if "DOCKER" in os.environ:
+    if os.name == "nt" or "DOCKER" in os.environ:
         atexit.register(get_startup_callback())
     else:
         # This one is required for better way of killing to work properly,

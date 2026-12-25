@@ -65,10 +65,8 @@ class UpdateNotifier(loader.Module):
             return ""
 
     async def client_ready(self):
-        try:
-            git.Repo()
-        except Exception as e:
-            raise loader.LoadError("Can't load due to repo init error") from e
+        if not utils.get_git_hash():
+            raise loader.SelfUnload("Git history unavailable")
 
         self._markup = lambda: self.inline.generate_markup(
             [
