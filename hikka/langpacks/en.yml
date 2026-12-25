@@ -19,6 +19,12 @@ owner_prefix:
   feature_disabled: "Disabled"
   close_menu: "🙈 Close menu"
   none: "None"
+  _cls_doc: "Manages personal command prefixes for owners"
+  _cmd_doc_sprefix: "Set your personal prefix"
+  _cmd_doc_rprefix: "Remove your personal prefix"
+  _cmd_doc_mprefix: "Show your personal prefix"
+  _cmd_doc_prefixes: "List all owners’ prefixes"
+  _cmd_doc_ownerprefixsettings: "Open personal prefix settings"
 
 lidfax_security:
   name: "LidFaxSecurity"
@@ -183,7 +189,7 @@ lidfax_settings:
   _cmd_doc_nonickuser: "Allow no nickname for certain user"
   _cmd_doc_nonickusers: "Returns the list of NoNick users"
   _cmd_doc_settings: "Show settings menu"
-  _cmd_doc_uninstall_hikka: "Uninstall LidFax"
+  _cmd_doc_uninstall_lidfax: "Uninstall LidFax"
   _cmd_doc_watcherbl: "<module> - Toggle watcher in current chat"
   _cmd_doc_watcher: "<module> - Toggle global watcher rules\nArgs:\n[-c - only in chats]\n[-p - only in pm]\n[-o - only out]\n[-i - only incoming]"
   _cmd_doc_watchers: "List current watchers"
@@ -193,6 +199,7 @@ lidfax_settings:
   core_protection_confirm: "⚠️ <b>READ CAREFULLY!</b>\n\nBy removing core protection you confirm, that you know what is it and what is it for. In common life scenario you <b>don't need it</b>. If you're not a developer, you <b>don't need it</b>. If you're not sure, you <b>don't need it</b>.\n\n<b>Are you sure you want to remove core protection?</b>"
   core_protection_btn: "🔓 Remove core protection"
   core_protection_removed: "🔓 <b>Core protection removed successfully</b>"
+  _cmd_doc_remove_core_protection: "Disable core module protection after confirmation"
 
 terminal:
   name: "Terminal"
@@ -206,7 +213,7 @@ terminal:
   stdout: "\n<b>📼 Stdout:</b>\n<pre><code class=\"language-stdout\">"
   stderr: "</code></pre>\n\n<b><emoji document_id=5460967491419270149>🚫</emoji> Stderr:</b>\n<pre><code class=\"language-stderr\">"
   end: "</code></pre>"
-  auth_fail: "<emoji document_id=5460967491419270149>🚫</emoji> <b>Authentication failed, please try again</b>"
+  auth_failed: "<emoji document_id=5460967491419270149>🚫</emoji> <b>Authentication failed, please try again</b>"
   auth_needed: '<emoji document_id=5472308992514464048>🔐</emoji><a href="tg://user?id={}"> Interactive authentication required</a>'
   auth_msg: "<emoji document_id=5472308992514464048>🔐</emoji> <b>Please edit this message to the password for</b> <code>{}</code> <b>to run</b> <code>{}</code>"
   auth_locked: "<emoji document_id=5460967491419270149>🚫</emoji> <b>Authentication failed, please try again later</b>"
@@ -230,6 +237,12 @@ lidfax_backup:
   modules_backup: "<emoji document_id=5431736674147114227>🗂</emoji> <b>Backup of modules ({})</b>\n\n<b>You can restore it using:</b>\n<pre><code class=\"language-lidfax\">{}restoremods</code></pre>"
   mods_restored: "<emoji document_id=5774134533590880843>🔄</emoji> <b>Mods restored, restarting</b>"
   backup_sent: "<emoji document_id=5431736674147114227>🗂</emoji> <b>Backup has been sent to saved messages</b>"
+  _cls_doc: "Backs up and restores the database and modules"
+  _cmd_doc_backupdb: "Send a database backup in a private message"
+  _cmd_doc_backupmods: "Send a module backup in a private message"
+  _cmd_doc_restoredb: "Reply to a backup file to restore the database"
+  _cmd_doc_restoremods: "Reply to a backup file to restore modules"
+  _cmd_doc_set_backup_period: "<hours> – Set the backup interval. Use 0 to disable backups"
 
 presets:
   name: "Presets"
@@ -249,8 +262,8 @@ presets:
   installing_module: "<emoji document_id=5451732530048802485>⏳</emoji> <b>Installing preset</b> <code>{}</code> <b>({}/{} modules)...</b>\n\n<emoji document_id=5470093614023449749>⛄️</emoji> <i>Installing module {}...</i>"
   installed: "<emoji document_id=5436040291507247633>🎉</emoji> <b>Preset</b> <code>{}</code> <b>installed!</b>"
   already_installed: "✅ [Installed]"
-  _cls_doc: "Suggests new LidFax
-  users a packs of modules to load"
+  _cls_doc: "Suggests module packs for new LidFax users"
+  _cmd_doc_presets: "Browse module packs"
 
 settings:
   name: "Settings"
@@ -264,8 +277,6 @@ settings:
 <emoji document_id=5787313834012184077>🔐</emoji> The <code>--root</code> argument allows you to run LidFax as a <b>root user</b>.
 
 <emoji document_id=5785209342986817408>🌎</emoji> The <code>--no-web</code> argument enables login to your account <b>directly in the terminal, rather than through a link</b> <code>{}.lhr.life</code>.'
-
-
   too_many_args: "<emoji document_id=5460967491419270149>🚫</emoji> <b>Too many args</b>"
   blacklisted: "<emoji document_id=5197474765387864959>👍</emoji> <b>Chat {} blacklisted from userbot</b>"
   unblacklisted: "<emoji document_id=5197474765387864959>👍</emoji> <b>Chat {} unblacklisted from userbot</b>"
@@ -283,7 +294,7 @@ settings:
   alias_removed: "<emoji document_id=5197474765387864959>👍</emoji> <b>Alias</b> <code>{}</code> <b>removed</b>."
   no_alias: "<emoji document_id=5460967491419270149>🚫</emoji> <b>Alias</b> <code>{}</code> <b>does not exist</b>"
   db_cleared: "<emoji document_id=5197474765387864959>👍</emoji> <b>Database cleared</b>"
-  hikka: "{} <b>{}.{}.{}</b> <i>{}</i>\n\n<b><emoji document_id=5289608677244811430>📁</emoji> <b>Telethon:</b> <i>1.37.0</i>\n\n<emoji document_id=5228879218363872764>⌨</emoji> <b>Developer: DepositUser.t.me</b>\n<emoji document_id=5375368793209972850>🖋</emoji> <b>We searching for designer for our userbot, DM if youre interested: DepositUser.t.me</b>"
+  hikka: "{} <b>{}.{}.{}</b> <i>{}</i>\n\n<emoji document_id=5289608677244811430>📁</emoji> <b>Telethon:</b> <i>1.37.0</i>\n\n<emoji document_id=5228879218363872764>⌨</emoji> <b>Developer: DepositUser.t.me</b>\n<emoji document_id=5375368793209972850>🖋</emoji> <b>We searching for designer for our userbot, DM if youre interested: DepositUser.t.me</b>"
   confirm_cleardb: "⚠️ <b>Are you sure, that you want to clear database?</b>"
   cleardb_confirm: "🗑 Clear database"
   cancel: "🚫 Cancel"
@@ -295,12 +306,13 @@ settings:
   _cmd_doc_blacklistuser: "[user_id] - Prevent this user from running any commands"
   _cmd_doc_cleardb: "Clear the entire database, effectively performing a factory reset"
   _cmd_doc_delalias: "Remove an alias for a command"
-  _cmd_doc_hikka: "Get Heroku version"
+  _cmd_doc_lidfax: "Show the LidFax version"
   _cmd_doc_setprefix: "<prefix> - Sets command prefix"
   _cmd_doc_unblacklist: "<chat_id> - Unblacklist the bot from operating somewhere"
   _cmd_doc_unblacklistuser: "[user_id] - Allow this user to run permitted commands"
   _cfg_nonstandart_prefixes: "Allow non-standart prefixes like flags or more than one symbol"
   _cls_doc: "Control core userbot settings"
+  _cmd_doc_installation: "Show installation instructions"
 
 lidfax_config:
   name: "LidFaxConfig"
@@ -320,7 +332,7 @@ lidfax_config:
   no_option: "🚫 <b>Configuration option doesn't exist</b>"
   validation_error: "🚫 <b>You entered incorrect config value.\nError: {}</b>"
   try_again: "🔁 Try again"
-  typehint: "🕵️ <b>Must be a{eng_art} {}</b>"
+  typehint: "🕵️ <b>Required value: {}</b>"
   set: "set"
   set_default_btn: "♻️ Reset default"
   enter_value_btn: "✍️ Enter value"
@@ -370,7 +382,6 @@ test:
   logs_cleared: "🗑 <b>Logs cleared</b>"
   _cmd_doc_clearlogs: "Clear logs"
   _cmd_doc_debugmod: "[module] - For developers: Open module for debugging\nYou will be able to track changes in real-time"
-  _cmd_doc_dump: "Use in reply to get a dump of a message"
   _cmd_doc_logs: "<level> - Dump logs"
   _cmd_doc_ping: "Test your userbot ping"
   _cmd_doc_suspend: "<time> - Suspends the bot for N seconds"
@@ -386,6 +397,7 @@ update_notifier:
   ignore: "🚫 Ignore"
   changelog: '<emoji document_id=5434144690511290129>📰</emoji> <b>Changelog of the last major update:</b><pre><code class="language-lidfax">{}</code></pre>'
   _cls_doc: "Tracks latest LidFax releases, and notifies you, if update is required"
+  _cmd_doc_changelog: "Show changes in the latest major release"
 
 updater:
   name: "Updater"
@@ -440,12 +452,17 @@ help:
   all_header: "<b>{} mods available, {} hidden:</b>"
   no_mod: "🚫 <b>Specify module to hide</b>"
   hidden_shown: "<b>{} modules hidden, {} modules shown:</b>\n{}\n{}"
-  support: "{} <b>Link to</b> <a href='https://t.me/lidfax_talks'>support chat</a></b>"
+  support: "{} <b>Link to</b> <a href='https://t.me/lidfax_talks'>support chat</a>"
   partial_load: "<emoji document_id=5355133243773435190>☝️</emoji> <b>Userbot is not fully loaded, so not all modules are shown</b>"
   not_exact: "<emoji document_id=5355133243773435190>☝️</emoji> <b>No exact match occured, so the closest result is shown instead</b>"
   request_join: "You requested link for LidFax support chat"
   core_notice: "<emoji document_id=5355133243773435190>☝️</emoji> <b>This is a core module. You can't unload it nor replace</b>"
   _cfg_cst_msg: "Custom message for help. Leave empty to use default help message. You can use {core_block} and {plain_block} placeholders"
+  offchats: "💬 <b>Link to</b> <a href='https://t.me/lidfax_talks'>support chat</a>"
+  _cls_doc: "Shows help for modules and commands"
+  _cmd_doc_help: "[module] [-f] – Show help"
+  _cmd_doc_helphide: "<modules> – Toggle visibility in help. Separate module names with spaces"
+  _cmd_doc_support: "Show the LidFax support chat link"
 
 lidfax_info:
   name: "LidFaxInfo"
@@ -467,7 +484,7 @@ lidfax_info:
   _cfg_cst_btn: "Custom button for info. Leave empty to remove button"
   _cfg_banner: "URL to image banner"
   desc: "<emoji document_id=5470093614023449749>⛄️</emoji> <b>Userbot — what is it?</b>\n\n<emoji document_id=5472238129849048175>😎</emoji> A userbot refers to a <b>third-party program</b> that interacts with the Telegram API to perform <b>automated tasks on behalf of a user</b>. These userbots can be used to automate various tasks such as <b>sending messages, joining channels, downloading media, and much more</b>.\n\n<emoji document_id=5474667187258006816>😎</emoji> Userbots are different from regular Telegram bots as <b>they run on the user's account</b> rather than a bot account. This means that userbots can access more features and have greater flexibility in terms of the actions they can perform.\n\n<emoji document_id=5472267631979405211>🚫</emoji> However, it is important to note that <b>userbots are not officially supported by Telegram</b> and their use may violate the platform's terms of service. As such, <b>users should exercise caution when using userbots</b> and ensure that they are not being used for malicious purposes.\n\n"
-  _cmd_doc_hikkainfo: "Send info aka 'What is LidFax?'"
+  _cmd_doc_lidfaxinfo: "Send info aka 'What is LidFax?'"
   _cmd_doc_info: "Send userbot info"
   _cmd_doc_setinfo: "<text> - Change text in .info"
   _ihandle_doc_info: "Send userbot info"
@@ -535,7 +552,7 @@ loader:
   overwrite_command: "<emoji document_id=5454225457916420314>😖</emoji> <b>This module attempted to override the core command (</b><code>{}{}</code><b>)</b>\n\n<emoji document_id=5472146462362048818>💡</emoji><i> Don't report it as bug. It's a security measure to prevent replacing core modules' commands with some junk</i>"
   unload_core: "<emoji document_id=5454225457916420314>😖</emoji> <b>You can't unload core module</b> <code>{}</code><b></b>\n\n<emoji document_id=5472146462362048818>💡</emoji><i> Don't report it as bug. It's a security measure to prevent replacing core modules with some junk</i>"
   cannot_unload_lib: "<emoji document_id=5454225457916420314>😖</emoji> <b>You can't unload library</b>"
-  wait_channel_approve: "<emoji document_id=5469741319330996757>💫</emoji> <b>Module</b> <code>{}</code> <b>requests permission to join channel <a href=\"https://t.me/{}\">{}</a>.\n\n<b><emoji document_id=\"5467666648263564704\">❓</emoji> Reason: {}</b>\n\n<i>Waiting for <a href=\"https://t.me/{}\">approval</a>...</i>"
+  wait_channel_approve: "<emoji document_id=5469741319330996757>💫</emoji> <b>Module</b> <code>{}</code> <b>requests permission to join channel <a href=\"https://t.me/{}\">{}</a>.</b>\n\n<b><emoji document_id=\"5467666648263564704\">❓</emoji> Reason: {}</b>\n\n<i>Waiting for <a href=\"https://t.me/{}\">approval</a>...</i>"
   installing: "<emoji document_id=5325792861885570739>🕔</emoji> <b>Installing module</b> <code>{}</code><b>...</b>"
   repo_exists: "<emoji document_id=5460967491419270149>🚫</emoji> <b>Repo</b> <code>{}</code> <b>is already added</b>"
   repo_added: "<emoji document_id=5458538099002863737>✅</emoji> <b>Repo</b> <code>{}</code> <b>added</b>"
@@ -550,6 +567,9 @@ loader:
   _cmd_doc_unloadmod: "Unload module by class name"
   _cls_doc: "Loads modules"
   basic_auth_doc: "Basic auth for module repo"
+  "404": "<emoji document_id=5460967491419270149>🚫</emoji> <b>Module not found</b>"
+  _cmd_doc_ml: "<module> – Send the module as a file"
+  result: "📦 <b>{name}</b>\nDeveloper — {dev}\n\n{cls_doc}\n\n<b>Commands</b>\n{commands}"
 
 translations:
   name: "Translations"
@@ -589,10 +609,10 @@ executor:
   no_code: "<emoji document_id=5854929766146118183>❌</emoji> <b>Should be </b><code>{}exec [python code]</code>"
   executing: "<b><emoji document_id=5332600281970517875>🔄</emoji> Executing code...</b>"
   no_phone: "Hide your phone number in output"
-  result_no_error: '✅ <b>Result:</b>\n<pre><code class="language-python">{result}</code></pre>\n'
-  result_error: '🚫 <b>Error:</b>\n<pre><code class="language-python">{result}</code></pre>\n'
-  res_return: '💾 <b>Code returned:</b>\n<pre><code class="language-python">{res}</code></pre>\n'
-  result: '<b>💻 <b>Code:</b>\n<pre><code class="language-python">{code}</code></pre>\n{result}⏳ <b>Executed in {time} sec</b></b>'
+  result_no_error: "✅ <b>Result:</b>\n<pre><code class=\"language-python\">{result}</code></pre>\n"
+  result_error: "🚫 <b>Error:</b>\n<pre><code class=\"language-python\">{result}</code></pre>\n"
+  res_return: "💾 <b>Code returned:</b>\n<pre><code class=\"language-python\">{res}</code></pre>\n"
+  result: "<b>💻 <b>Code:</b>\n<pre><code class=\"language-python\">{code}</code></pre>\n{result}⏳ <b>Executed in {time} sec</b></b>"
   input_prompt: "<b>📥 Input:</b> {prompt}"
   input_waiting: "<b>📥 Waiting for input...</b>"
   _cmd_doc_exec: "Execute python code"
@@ -651,6 +671,7 @@ $validators:
   emoji_max_len: "no more than {max_len} emojis"
   emoji: "emoji"
   entity_like: "link to entity, username or Telegram ID"
+  negative: "negative "
 
 $inline:
   opening_form: " <b>Opening form...</b>"
@@ -670,7 +691,8 @@ $inline:
   button403: "You are not allowed to press this button!"
   keep_id: "⚠️ Do not remove ID! {}"
 
-LidFaxAnalytics:
+lidfax_analytics:
+  name: "LidFaxAnalytics"
   analytics_sent: |
     <b>ATTENTION!</b>
 
@@ -687,4 +709,21 @@ LidFaxAnalytics:
   btn_delete: "❌ Delete"
   analytics_kept: "✅ Data kept"
   analytics_deleted: "✅ Data deleted from server"
+  _cls_doc: "Manages LidFax usage statistics"
 
+Send:
+  name: "Send"
+  error_send: "❌ Enter the message text."
+  _cmd_doc_send: "<text> – Send a message"
+  _cmd_doc_sendclosedtopic: "<text> – Send a message to a closed topic"
+  _cmd_doc_sendpm: "<user> [text or reply] – Send a private message"
+  _cmd_doc_ibsend: "<text> – Send an inline form"
+  _cls_doc: "Sends messages to chats and users"
+
+FHeta:
+  name: "FHeta"
+  fetch_failed: "❌ Could not check for FHeta updates."
+  _cmd_doc_fheta: "<query> – Search for modules"
+  _cmd_doc_fupdate: "Check for FHeta updates"
+  _ihandle_doc_fheta: "<query> – Search for modules"
+  _cls_doc: "Finds modules and checks for FHeta updates"

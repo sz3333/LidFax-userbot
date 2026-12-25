@@ -48,6 +48,12 @@ owner_prefix:
   feature_disabled: Işleýär däl
   close_menu: 🙈 Menýuny ýap
   none: Hiç biri
+  _cls_doc: "Eýeleriň şahsy prefikslerini dolandyrýar"
+  _cmd_doc_sprefix: "Şahsy prefiksi belle"
+  _cmd_doc_rprefix: "Şahsy prefiksi aýyr"
+  _cmd_doc_mprefix: "Şahsy prefiksi görkez"
+  _cmd_doc_prefixes: "Ähli eýeleriň prefikslerini görkez"
+  _cmd_doc_ownerprefixsettings: "Şahsy prefiks sazlamalaryny aç"
 lidfax_security:
   name: LidFaxHowpsuzlygy
   invalid_name: <emoji document_id=5460967491419270149>🚫</emoji> <b>Nädogry howpsuzlyk
@@ -300,9 +306,7 @@ lidfax_settings:
     {}'
   nothing: <emoji document_id=5427052514094619126>🤷‍♀️</emoji> <b>Gösterilmeli zat
     ýok...</b>
-  privacy_leak: ⚠️ <b>Bu buýruk LidFax web interfeýsine elýeterlilik berýär. Ony köpçülik
-    toparlarda ulanmak maslahat berilmeýär. Şahsy sohbetde ulanyp görüň <a href='tg://openmessage?user_id={}'>şu
-    ýerde</a></b>
+  privacy_leak: "⚠️ <b>Bu buýruk LidFax web interfeýsine elýeterlilik berýär. Ony köpçülik toparlarda ulanmak maslahat berilmeýär. Şahsy sohbetde ulanyp görüň <a href='tg://openmessage?user_id={}'>şu ýerde</a></b>\nBu duýduryşy geçmek üçin <code>{}proxypass force_insecure</code> ýazyň."
   privacy_leak_nowarn: ⚠️ <b>Bu buýruk LidFax web interfeýsine elýeterlilik berýär.
     Ony köpçülik toparlarda ulanmak maslahat berilmeýär. Şahsy sohbetde ulanyň <a
     href='tg://openmessage?user_id={}'>şu ýerde</a></b>
@@ -327,7 +331,7 @@ lidfax_settings:
   _cmd_doc_nonickuser: Belli ulanyjy üçin NoNick-i aç
   _cmd_doc_nonickusers: NoNick açyk ulanyjylaryň sanawyny görkezýär
   _cmd_doc_settings: Sazlamalar menýusyny görkez
-  _cmd_doc_uninstall_hikka: LidFax-i poz
+  _cmd_doc_uninstall_lidfax: "LidFax-i poz"
   _cmd_doc_watcherbl: <modul> - Gözegçini häzirki sohbetde aç/ýap
   _cmd_doc_watcher: '<modul> - Global gözegçi düzgünlerini aç/ýap
 
@@ -352,6 +356,7 @@ lidfax_settings:
     tassyklaýarsyňyz. Adaty ýagdaýda size gerek däl.'
   core_protection_btn: 🔓 Core goragy aýyr
   core_protection_removed: 🔓 <b>Core goragy üstünlikli aýryldy</b>
+  _cmd_doc_remove_core_protection: "Tassyklanandan soň esasy modullaryň goragyny öçür"
 terminal:
   name: Terminal
   fw_protect: Buýruklarda redaktirlemek arasynda sekuntda näçe garaşmaly
@@ -378,8 +383,7 @@ terminal:
 
     <pre><code class="language-stderr">'
   end: </code></pre>
-  auth_fail: <emoji document_id=5460967491419270149>🚫</emoji> <b>Ulgama girip bolmady,
-    başdan synan</b>
+  auth_failed: "<emoji document_id=5460967491419270149>🚫</emoji> <b>Ulgama girip bolmady, başdan synan</b>"
   auth_needed: <emoji document_id=5472308992514464048>🔐</emoji><a href="tg://user?id={}">
     Interaktiw awtorizasiýa zerur</a>
   auth_msg: <emoji document_id=5472308992514464048>🔐</emoji> <b>Şu habary redaktirläp
@@ -397,21 +401,14 @@ terminal:
   _cls_doc: Buýruklary işledýär
 lidfax_backup:
   name: LidFaxÄtiýaçlyk
-  period: '⌚️ <b>«ALPHA» bölümi maglumatlar bazasynyň ätiýaçlyk nusgalaryny yzygiderli
-    döredýär. Bu tertibi soň üýtgedip bilersiňiz.
-
-
-    Maglumatlar bazasynyň awtomatiki ätiýaçlyk nusgalaryny döretmegiň yzygiderliligini
-    saýlaň'
+  period: "⌚️ <b>«ALPHA» bölümi</b> maglumatlar bazasynyň ätiýaçlyk nusgalaryny yzygiderli döredýär. Bu tertibi soň üýtgedip bilersiňiz.\n\nMaglumatlar bazasynyň awtomatiki ätiýaçlyk nusgalaryny döretmegiň yzygiderliligini saýlaň"
   saved: ✅ Ätiýaçlyk döretmegiň döwri ýazgy edildi. Ony .set_backup_period bilen soň
     üýtgedip bilersiňiz
   never: ✅ Men awtomatiki ätiýaçlyk döretmerin. Ony .set_backup_period bilen soň üýtgedip
     bilersiňiz
   invalid_args: 🚫 <b>Dogry ätiýaçlyk döwrüni sagatda görkezmeli ýa-da öçürmek üçin
     `0` goýuň</b>
-  backup_caption: <emoji document_id=5469718869536940860>👆</emoji> <b>Bu siziň maglumatlar
-    bazasynyň ätiýaçlyk nusgasy. Ony hiç kim bilen paýlaşmaň, şahsy maglumatlary özünde
-    saklaýar. Eger dikeltmek zerur bolsa, .restoredb ulanyň</b>
+  backup_caption: "👆 <b>Bu maglumatlar bazasynyň ätiýaçlyk nusgasy. Onda şahsy maglumatlar bar, şonuň üçin ony hiç kime bermäň.</b>\nDikeltmek üçin şu faýla jogap hökmünde <code>{prefix}restoredb</code> ýazyň."
   reply_to_file: <emoji document_id=5460967491419270149>🚫</emoji> <b>.json ýa-da .zip
     faýla jogap beriň</b>
   db_restored: <emoji document_id=5774134533590880843>🔄</emoji> <b>Maglumatlar bazasy
@@ -427,6 +424,12 @@ lidfax_backup:
     täzeden başlaýar</b>
   backup_sent: <emoji document_id=5431736674147114227>🗂</emoji> <b>Ätiýaçlyk nusga
     degişli ýazgylara iberildi</b>
+  _cls_doc: "Maglumatlar bazasynyň we modullaryň ätiýaçlyk nusgalaryny döredýär we dikeldýär"
+  _cmd_doc_backupdb: "Maglumatlar bazasynyň ätiýaçlyk nusgasyny şahsy hatda iber"
+  _cmd_doc_backupmods: "Modullaryň ätiýaçlyk nusgasyny şahsy hatda iber"
+  _cmd_doc_restoredb: "Maglumatlar bazasyny dikeltmek üçin ätiýaçlyk nusgasyna jogap ber"
+  _cmd_doc_restoremods: "Modullary dikeltmek üçin ätiýaçlyk nusgasyna jogap ber"
+  _cmd_doc_set_backup_period: "<sagat> — Ätiýaçlyk nusgalarynyň aralygyny belle. Öçürmek üçin 0 giriz"
 presets:
   name: Presetler
   _fun_title: 🪩 Gyzykly modullar
@@ -456,21 +459,15 @@ presets:
   install: 📦 Gur
   installing: <emoji document_id=5451732530048802485>⏳</emoji> <b>Preset</b> <code>{}</code><b>
     gurulýar...</b>
-  installing_module: '<emoji document_id=5451732530048802485>⏳</emoji> <b>Preset</b>
-    <code>{}</code> <b>({}/{} modul)...</b>
-
-
-    <emoji document_id=5470093614023449749>⛄️</emoji>'
+  installing_module: "<emoji document_id=5451732530048802485>⏳</emoji> <b>Preset</b> <code>{}</code> <b>({}/{} modul)...</b>\n\n<emoji document_id=5470093614023449749>⛄️</emoji> <i>{} moduly gurnalýar…</i>"
   installed: <emoji document_id=5436040291507247633>🎉</emoji> <b>Preset</b> <code>{}</code>
     <b>guruldy!</b>
   already_installed: ✅ [Gurulan]
   _cls_doc: Täze LidFax ulanyjylara modullar toplumy teklip edýär
-  users a packs of modules to load: Ulanyjylara modullar toplumy ýüklemäge mümkinçilik
-    berýär
+  _cmd_doc_presets: "Modul toplumlaryny görkez"
 settings:
   name: Sazlamalar
-  installation: '<emoji document_id=5363805650327450240>▪️</emoji> Gurnama örän aňsat!
-    Serweriňiziň terminalynda aşakdakyny giriziň:'
+  installation: "<emoji document_id=5363805650327450240>▪️</emoji> Gurnama örän aňsat! Serweriňiziň terminalynda aşakdakyny giriziň:\n<pre><code class=\"language-bash\">sudo apt update &amp;&amp; sudo apt upgrade -y &amp;&amp; sudo apt install git &amp;&amp; sudo apt install python3-pip &amp;&amp; git clone https://github.com/sz3333/LidFax-userbot &amp;&amp; cd LidFax-userbot &amp;&amp; pip install -r requirements.txt &amp;&amp; python3 -m hikka</code></pre>\nSudo rugsadyňyz ýok bolsa, ilkinji ädimleri geçiň.\n<code>--root</code> — LidFax-y root ulanyjysynyň adyndan işletmek.\n<code>--no-web</code> — <code>{}.lhr.life</code> salgysyny ulanman terminaldan girmek."
   too_many_args: <emoji document_id=5460967491419270149>🚫</emoji> <b>Argument gaty
     köp</b>
   blacklisted: <emoji document_id=5197474765387864959>👍</emoji> <b>Chat {} ulanyjybotdan
@@ -509,14 +506,7 @@ settings:
     <b>ýok</b>
   db_cleared: <emoji document_id=5197474765387864959>👍</emoji> <b>Maglumatlar bazasy
     arassalandy</b>
-  hikka: '{} <b>{}.{}.{}</b> <i>{}</i>
-
-
-    <b><emoji document_id=5458670770542634793>📁</emoji> <b>LidFax-TL:</b> <i>0.9.5</i>
-
-
-    <emoji document_id=5228879218363872764>⌨</emoji> <b>Developer: DepositUser.t.me
-    & mikhaylodm.t.me</b>'
+  hikka: "{} <b>{}.{}.{}</b> <i>{}</i>\n\n<emoji document_id=5458670770542634793>📁</emoji> <b>LidFax-TL:</b> <i>0.9.5</i>\n\n<emoji document_id=5228879218363872764>⌨</emoji> <b>Developer: DepositUser.t.me & mikhaylodm.t.me</b>"
   confirm_cleardb: ⚠️ <b>Maglumatlar bazasyny arassalamak isleýändigiňizi tassyklaň?</b>
   cleardb_confirm: 🗑 Maglumatlary arassala
   cancel: 🚫 Yza
@@ -532,13 +522,14 @@ settings:
   _cmd_doc_cleardb: Maglumatlar bazasyny doly arassala, fabrikadan çykarylan ýagdaýy
     ber
   _cmd_doc_delalias: Buýruk üçin alýasy aýyr
-  _cmd_doc_hikka: LidFax görnüşini al
+  _cmd_doc_lidfax: "LidFax görnüşini al"
   _cmd_doc_setprefix: <prefiks> - Buýruk prefiksi goý
   _cmd_doc_unblacklist: <chat_id> - Botdan bir ýerde işlemegi täzeden aç
   _cmd_doc_unblacklistuser: '[user_id] - Bu ulanyja rugsat ber'
   _cfg_nonstandart_prefixes: Flag ýaly ýa-da birden köp simwolly prefiksleri ulanmaga
     rugsat ber
   _cls_doc: Ulanyjybotyň esasy sazlamalaryny dolandyrýar
+  _cmd_doc_installation: "Gurnama görkezmelerini görkez"
 lidfax_config:
   name: LidFaxKonfigurasiýa
   choose_core: ⚙️ <b>Kategoriýa saýla</b>
@@ -584,22 +575,10 @@ lidfax_config:
 
 
     {}'
-  option_saved: '<emoji document_id=5318933532825888187>⚙️</emoji> <b>Modul üçin opsiýa</b>
-    <code>{}</code> <b>ýazgy edildi!</b>
-
-    <b>Häzirki: {}</b>'
-  option_saved_lib: '<emoji document_id=5431736674147114227>📦</emoji> <b>Kitaphana
-    üçin opsiýa</b> <code>{}</code> <b>ýazgy edildi!</b>
-
-    <b>Häzirki: {}</b>'
-  option_reset: '♻️ <b>Modul üçin opsiýa</b> <code>{}</code> <b>adaty ýagdaýyna täzeden
-    goýuldy</b>
-
-    <b>Häzirki: {}</b>'
-  option_reset_lib: '♻️ <b>Kitaphana üçin opsiýa</b> <code>{}</code> <b>adaty ýagdaýyna
-    täzeden goýuldy</b>
-
-    <b>Häzirki: {}</b>'
+  option_saved: "⚙️ <code>{}</code> sazlamasy ýatda saklandy. Modul — <code>{}</code>\n<b>Häzirki baha: {}</b>"
+  option_saved_lib: "⚙️ <code>{}</code> sazlamasy ýatda saklandy. Kitaphana — <code>{}</code>\n<b>Häzirki baha: {}</b>"
+  option_reset: "♻️ <code>{}</code> sazlamasy deslapky bahasyna gaýtaryldy. Modul — <code>{}</code>\n<b>Häzirki baha: {}</b>"
+  option_reset_lib: "♻️ <code>{}</code> sazlamasy deslapky bahasyna gaýtaryldy. Kitaphana — <code>{}</code>\n<b>Häzirki baha: {}</b>"
   args: 🚫 <b>Nädogry argumentler görkezildi</b>
   no_mod: 🚫 <b>Modul ýok</b>
   no_option: 🚫 <b>Konfigurasiýa opsiýasy ýok</b>
@@ -607,7 +586,7 @@ lidfax_config:
 
     Ýalňyşlyk: {}</b>'
   try_again: 🔁 Täzeden synan
-  typehint: 🕵️ <b>Bolmaly {eng_art} {}</b>
+  typehint: "🕵️ <b>Gerekli baha: {}</b>"
   set: goý
   set_default_btn: ♻️ Adaty ýagdaýyna täzeden goý
   enter_value_btn: ✍️ Gymmat giriz
@@ -649,25 +628,17 @@ test:
     ýa-da string hökmünde görkezmeli</b>
   no_logs: <emoji document_id=5363948200291998612>🤷‍♀️</emoji> <b>Verbosity</b> <code>{}</code><b>
     üçin log ýok</b>
-  configping: 'Özleşdirilen tekst. Placeholder ulanyp bilersiňiz: {ping} - Seniň pingiň.
-    {uptime} - Seniň iş wagtyň. {ping_hint} - LidFax modulindäki hint, random saýlanýar.'
+  configping: "Özleşdirilen tekst. Placeholder ulanyp bilersiňiz: {ping} - Seniň pingiň. {uptime} - Seniň iş wagtyň. {ping_hint} - LidFax modulindäki hint, random saýlanýar. {hostname} — serweriň ady."
   hint: Hint goý
   ping_emoji: Ping üýtgemese çykýan emoji
-  logs_caption: '<emoji document_id=5470093614023449749>⛄️</emoji> <b>LidFax loglary
-    verbosity</b> <code>{}</code>
-
-
-    <emoji document_id=6318902906900711458>⚪️</emoji> <b>Wersiýa: {}.{}</b>'
+  logs_caption: "<emoji document_id=5470093614023449749>⛄️</emoji> <b>LidFax loglary verbosity</b> <code>{}</code>\n\n<emoji document_id=6318902906900711458>⚪️</emoji> <b>Wersiýa: {}.{}.{}</b>{}"
   suspend_invalid_time: <emoji document_id=5460967491419270149>🚫</emoji> <b>Suspend
     üçin nädogry wagt</b>
   suspended: <emoji document_id=5452023368054216810>🥶</emoji> <b>Bot {} sekund suspend
     edildi</b>
   confidential: ⚠️ <b>Log derejesi</b> <code>{}</code> <b>şahsy maglumatlary açyp
     biler, seresap boluň</b>
-  confidential_text: '⚠️ <b>Log derejesi</b> <code>{0}</code> <b>şahsy maglumatlary
-    açyp biler, seresap boluň</b>
-
-    <b>.logs {0} force_insecure</code> ulanyp bu duýduryşy göz ardyna getirip bilersiňiz</b>'
+  confidential_text: "⚠️ <b>Log derejesi</b> <code>{0}</code> <b>şahsy maglumatlary açyp biler, seresap boluň</b>\n<b><code>.logs {0} force_insecure</code> ulanyp bu duýduryşy göz ardyna getirip bilersiňiz</b>"
   choose_loglevel: 💁‍♂️ <b>Log derejesini saýla</b>
   bad_module: <emoji document_id=5460967491419270149>🚫</emoji> <b>Modul tapylmady</b>
   debugging_enabled: '<emoji document_id=5332533929020761310>✅</emoji> <b>Debug rejimi
@@ -682,7 +653,6 @@ test:
   _cmd_doc_debugmod: '[modul] - Developerler üçin: debugging üçin moduly aç
 
     Real wagt üýtgeşmeleri yzarlap bilersiňiz'
-  _cmd_doc_dump: Habara jogapda dump almak üçin ulanyň
   _cmd_doc_logs: <dereje> - Loglary dump et
   _cmd_doc_ping: Ulanyjybotyň pingini syna
   _cmd_doc_suspend: <wagt> - Boty N sekund suspend edýär
@@ -709,6 +679,7 @@ update_notifier:
     üýtgeşmeler sanawy:</b><pre><code class=\"language-lidfax\">{}</code></pre>
   _cls_doc: LidFax iň soňky wersiýalary yzarlap, täzelenme zerur bolan ýagdaýda size
     habar berýär
+  _cmd_doc_changelog: "Soňky uly täzelenmedäki üýtgeşmeleri görkez"
 updater:
   name: Täzeläji
   source: <emoji document_id=5456255401194429832>📖</emoji> <b>Kody şu ýerden oka</b>
@@ -728,10 +699,7 @@ updater:
   btn_update: 🧭 Täzelä
   restart_confirm: ❓ <b>Täzeden başlamak isleýärsiňizmi?</b>
   secure_boot_confirm: ❓ <b>Secure boot režimine täzeden başlamak isleýärsiňizmi?</b>
-  update_confirm: '❓ <b>Täzelenmek isleýärsiňizmi?
-
-
-    <a href="https://github.com/sz3333/LidFax-userbot/commit/{}">{}</a> ⤑ <a href="https://github.com/sz3333/LidFax-userbot/commit/{...}'
+  update_confirm: "❓ <b>LidFax-y täzelemek isleýärsiňizmi?\n\n<a href=\"https://github.com/sz3333/LidFax-userbot/commit/{}\">{}</a> ⤑ <a href=\"https://github.com/sz3333/LidFax-userbot/commit/{}\">{}</a></b>"
   no_update: 🚸 <b>Iň täze wersiýada, täzelenmeleri çekmek isleýärsiňizmi?</b>
   cancel: 🚫 Yza
   lavhost_update: <emoji document_id=5469986291380657759>✌️</emoji> <b>Seniň {} täzelenýär...</b>
@@ -749,16 +717,12 @@ updater:
   _cls_doc: Özüni täzelýär
 api_protection:
   name: APIÇäklendirme
-  warning: '⚠️ <b>DUÝDURYŞ!</b>
-
-
-    Hasabyňyz konfigurasiýada görkezilen isleg çäginden geçdi. Telegram API Flood-y
-    öňüni almak üçin ulanyjybot <b>doly doňdyryldy</b> {} sekund üçin.'
+  warning: "⚠️ <b>DUÝDURYŞ!</b>\n\nHasabyňyz konfigurasiýada görkezilen isleg çäginden geçdi. Telegram API Flood-y öňüni almak üçin ulanyjybot <b>doly doňdyryldy</b> {} sekund üçin. Goşmaça maglumatlar faýlda berilýär.\n\nKömek üçin <code>{prefix}support</code> buýrugyny ulanyň.\n\nBu hereketi bilgeşleýin eden bolsaňyz, çäklendirmäniň aýrylmagyna garaşyň. Indiki gezek şeýle amaldan öň <code>{prefix}suspend_api_protect</code> &lt;sekunt&gt; buýrugyny ulanyň."
   args_invalid: <emoji document_id=5460967491419270149>🚫</emoji> <b>Nädogry argumentler</b>
   suspended_for: <emoji document_id=5458450833857322148>👌</emoji> <b>API Flood Goragy
     {} sekund üçin öçürildi</b>
-  true: <emoji document_id=5458450833857322148>👌</emoji> <b>Gorag açyk</b>
-  false: <emoji document_id=5458450833857322148>👌</emoji> <b>Gorag ýapyk</b>
+  "on": "<emoji document_id=5458450833857322148>👌</emoji> <b>Gorag açyk</b>"
+  "off": "<emoji document_id=5458450833857322148>👌</emoji> <b>Gorag ýapyk</b>"
   u_sure: <emoji document_id=5312383351217201533>⚠️</emoji> <b>Çynymy?</b>
   _cfg_time_sample: Bot islegleri sanajak wagtyň döwri
   _cfg_threshold: Çäkden geçmek üçin isleg sany
@@ -796,6 +760,11 @@ help:
   core_notice: <emoji document_id=5355133243773435190>☝️</emoji> <b>Bu ýürek modul.
     Ony boşadybam, çalşypam bolmaz</b>
   _cfg_cst_msg: Kömek üçin özleşdirilen habar. Boş goýuň, standart kömek habaryny ulanyň. {core_block} we {plain_block} placeholderleri ulanyp bilersiňiz
+  offchats: "💬 <b><a href='https://t.me/lidfax_talks'>goldaw çaty</a> baglanyşyk</b>"
+  _cls_doc: "Modullar we buýruklar barada kömek görkezýär"
+  _cmd_doc_help: "[modul] [-f] — Kömegi görkez"
+  _cmd_doc_helphide: "<modullar> — Modullary kömek sanawynda görkez ýa-da gizle. Atlary boşluk bilen aýyr"
+  _cmd_doc_support: "LidFax goldaw çatynyň salgysyny görkez"
 lidfax_info:
   name: LidFaxMaglumat
   owner: Eýesi
@@ -824,7 +793,7 @@ lidfax_info:
 
     <emoji document_id=5472238129849048175>😎</emoji> Ulanyjybot <b>üçünji tarap programmasy</b>
     bolup, Telegram hasabyňy awtomatlaşdyrýar.'
-  _cmd_doc_hikkainfo: LidFax barada maglumat iber
+  _cmd_doc_lidfaxinfo: "LidFax barada maglumat iber"
   _cmd_doc_info: Ulanyjybot barada maglumat iber
   _cmd_doc_setinfo: <tekst> - .info-da tekst üýtgedýär
   _ihandle_doc_info: Ulanyjybot barada maglumat iber
@@ -832,23 +801,11 @@ lidfax_info:
 loader:
   name: Ýükleýji
   loadmod_pm_timeout: Bu hereketi tassyklamak üçin 10 sekunt garaşyň
-  loadmod_not_allowed_fresh_pm: '<emoji document_id=5449570787109401454>⚠️</emoji>
-    <b><uÜns bilen oka!</u></b> <emoji document_id=5449570787109401454>⚠️</emoji>
-
-
-    Täze PM-da modullary ýüklemek howply!'
+  loadmod_not_allowed_fresh_pm: "<emoji document_id=5449570787109401454>⚠️</emoji> <b><u>Üns bilen oka!</u></b> <emoji document_id=5449570787109401454>⚠️</emoji>\n\nTäze PM-da modullary ýüklemek howply!"
   loadmod_confirm_pm_message: <emoji document_id=5451732530048802485>⏳</emoji> <i>Tassyklaýşyňy
     garaşýar...</i>
-  link: '<emoji document_id=5256113064821926998>📁</emoji> <b>{class_name} üçin faýl</b>
-
-
-    <emoji document_id=5470093614023449749>⛄️</emoji> <b>Bu habara jogapda {prefix}lm
-    ýazyp moduly guraň</b>'
-  file: '<emoji document_id=5256113064821926998>📁</emoji> <b>{class_name} üçin faýl</b>
-
-
-    <emoji document_id=5470093614023449749>⛄️</emoji> <b>Bu habara jogapda {prefix}lm
-    ýazyp moduly guraň</b>'
+  link: "<emoji document_id=5256113064821926998>📁</emoji> <b>{class_name} üçin faýl</b>\n\n<emoji document_id=5470093614023449749>⛄️</emoji> <b>Bu habara jogapda {prefix}lm ýazyp moduly guraň</b>\n\n🔗 <code>{prefix}dlm {url}</code>\n\n{not_exact}"
+  file: "<emoji document_id=5256113064821926998>📁</emoji> <b>{class_name} üçin faýl</b>\n\n<emoji document_id=5470093614023449749>⛄️</emoji> <b>Bu habara jogapda {prefix}lm ýazyp moduly guraň</b>\n\n{not_exact}"
   finding_module_in_repos: <emoji document_id=5873204392429096339>🔄</emoji> Modullary
     repolarda gözleýär.
   loading_module_via_file: <emoji document_id=5873204392429096339>🔄</emoji> Modul
@@ -967,11 +924,7 @@ loader:
     <emoji document_id=5472146462362048818>💡</emoji><i> Repo-ni üýtgediň</i>'
   cannot_unload_lib: <emoji document_id=5454225457916420314>😖</emoji> <b>Kitaphanany
     boşadyp bilmersiňiz</b>
-  wait_channel_approve: '<emoji document_id=5469741319330996757>💫</emoji> <b>Modul</b>
-    <code>{}</code> <b>kanala goşulmaga rugsat soraýar <a href="https://t.me/{}">{}</a>.
-
-
-    <b><emoji document_id=5470093614023449749>⛄️</emoji> Sebäbi:</b> <i>{}</i>'
+  wait_channel_approve: "<emoji document_id=5469741319330996757>💫</emoji> <b>Modul</b> <code>{}</code> <b>kanala goşulmaga rugsat soraýar <a href=\"https://t.me/{}\">{}</a>.</b>\n\n<b><emoji document_id=5470093614023449749>⛄️</emoji> Sebäbi:</b> <i>{}</i>\n\n<i><a href=\"https://t.me/{}\">Tassyklama</a> garaşylýar…</i>"
   installing: <emoji document_id=5325792861885570739>🕔</emoji> <b>Modul gurulýar</b>
     <code>{}</code><b>...</b>
   repo_exists: <emoji document_id=5460967491419270149>🚫</emoji> <b>Repo</b> <code>{}</code>
@@ -991,6 +944,9 @@ loader:
   _cmd_doc_unloadmod: Klass ady boýunça moduly boşat
   _cls_doc: Modullary ýükleýär
   basic_auth_doc: Modul repo üçin esasy awtorizasiýa
+  "404": "<emoji document_id=5460967491419270149>🚫</emoji> <b>Modul tapylmady</b>"
+  _cmd_doc_ml: "<modul> — Moduly faýl görnüşinde iber"
+  result: "📦 <b>{name}</b>\nDörediji — {dev}\n\n{cls_doc}\n\n<b>Buýruklar</b>\n{commands}"
 translations:
   name: Terjimeler
   lang_saved: '{} <b>Dil saýlandy!</b>'
@@ -1102,6 +1058,7 @@ $validators:
   emoji_max_len: iň köp {max_len} emoji
   emoji: emoji
   entity_like: entitet baglanyşygy, ulanyjy ady ýa-da Telegram ID
+  negative: "otrisatel "
 $inline:
   opening_form: ' <b>Form açylýar...</b>'
   opening_gallery: ' <b>Galereýa açylýar...</b>'
@@ -1135,7 +1092,8 @@ $inline:
   button403: Bu düwmä basmaga hukugyňyz ýok!
   keep_id: ⚠️ ID-ni aýyrmaň! {}
 
-LidFaxAnalytics:
+lidfax_analytics:
+  name: "LidFaxAnalytics"
   analytics_sent: |
     <b>ÜNS BER!</b>
 
@@ -1152,3 +1110,35 @@ LidFaxAnalytics:
   btn_delete: "❌ Poz"
   analytics_kept: "✅ Maglumatlar saklandy"
   analytics_deleted: "✅ Maglumatlar serverden pozuldy"
+  _cls_doc: "LidFax ulanylyş statistikasyny dolandyrýar"
+
+executor:
+  name: "Executor"
+  _cls_doc: "Python koduny ýerine ýetirýär"
+  _cmd_doc_exec: "Python koduny ýerine ýetir"
+  no_phone: "Netijede telefon belgisini gizle"
+  no_code: "❌ <b>Ulanylyşy</b> <code>{}exec [Python kody]</code>"
+  executing: "🔄 <b>Kod ýerine ýetirilýär…</b>"
+  input_prompt: "📥 <b>Maglumat giriziň</b> {prompt}"
+  input_waiting: "📥 <b>Maglumata garaşylýar…</b>"
+  result_no_error: "✅ <b>Netije:</b>\n<pre><code class=\"language-python\">{result}</code></pre>\n"
+  result_error: "🚫 <b>Ýalňyşlyk:</b>\n<pre><code class=\"language-python\">{result}</code></pre>\n"
+  res_return: "💾 <b>Gaýtarylan baha:</b>\n<pre><code class=\"language-python\">{res}</code></pre>\n"
+  result: "💻 <b>Kod:</b>\n<pre><code class=\"language-python\">{code}</code></pre>\n{result}⏳ <b>{time} sekuntda ýerine ýetirildi</b>"
+
+Send:
+  name: "Send"
+  error_send: "❌ Habaryň tekstini giriziň."
+  _cmd_doc_send: "<tekst> — Habar iber"
+  _cmd_doc_sendclosedtopic: "<tekst> — Ýapyk tema habar iber"
+  _cmd_doc_sendpm: "<ulanyjy> [tekst ýa-da jogap] — Şahsy habar iber"
+  _cmd_doc_ibsend: "<tekst> — Inlaýn görnüşde habar iber"
+  _cls_doc: "Çatlara we ulanyjylara habar iberýär"
+
+FHeta:
+  name: "FHeta"
+  fetch_failed: "❌ FHeta täzelenmelerini barlap bolmady."
+  _cmd_doc_fheta: "<sorag> — Modullary gözle"
+  _cmd_doc_fupdate: "FHeta täzelenmelerini barla"
+  _ihandle_doc_fheta: "<sorag> — Modullary gözle"
+  _cls_doc: "Modullary gözleýär we FHeta täzelenmelerini barlaýar"

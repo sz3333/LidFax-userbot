@@ -19,8 +19,15 @@ owner_prefix:
   feature_disabled: "Вимкнено"
   close_menu: "🙈 Закрити меню"
   none: "Немає"
+  _cls_doc: "Керує особистими префіксами власників"
+  _cmd_doc_sprefix: "Установити особистий префікс"
+  _cmd_doc_rprefix: "Видалити особистий префікс"
+  _cmd_doc_mprefix: "Показати особистий префікс"
+  _cmd_doc_prefixes: "Показати префікси всіх власників"
+  _cmd_doc_ownerprefixsettings: "Відкрити налаштування особистих префіксів"
 
 lidfax_security:
+  name: "LidFaxSecurity"
   invalid_name: "<emoji document_id=5460967491419270149>🚫</emoji> <b>Неправильне ім'я</b>"
   no_command: "<emoji document_id=5460967491419270149>🚫</emoji> <b>Команда</b> <code>{}</code> <b>не знайдена!</b>"
   permissions: "🔐 <b>Тут можна налаштувати дозволи для команди</b> <code>{}{}</code>"
@@ -110,8 +117,13 @@ lidfax_security:
   _cmd_doc_newsgroup: "<ім'я> - Створити нову групу безпеки"
   _cmd_doc_sgroupadd: "<ім'я> [користувач або відповідь] - Додати користувача до групи безпеки"
   _cmd_doc_sgroupdel: "<ім'я> [користувач або відповідь] - Видалити користувача з групи безпеки"
+  li: "<emoji document_id=4974307891025543730>▫️</emoji> <b><a href=\"tg://user?id={}\">{}</a></b>"
+  cancel_btn: "🚫 Скасувати"
+  confirm_btn: "👑 Підтвердити"
+  everyone: "🌍 Усі (інлайн)"
 
 lidfax_settings:
+  name: "LidFaxSettings"
   watchers: "<emoji document_id=5440374141142186346>👀</emoji> <b>Наглядачі:</b>\n\n<b>{}</b>"
   mod404: "<emoji document_id=5460967491419270149>🚫</emoji> <b>Наглядача {} не знайдено</b>"
   disabled: "<emoji document_id=5440374141142186346>👀</emoji> <b>Наглядача {} тепер <u>вимкнено</u></b>"
@@ -172,7 +184,7 @@ lidfax_settings:
   _cmd_doc_nonickuser: "Ввімкнути NoNick для певного користувача"
   _cmd_doc_nonickusers: "Показати список активних NoNick користувачів"
   _cmd_doc_settings: "Показати налаштування"
-  _cmd_doc_uninstall_hikka: "Видалити LidFax"
+  _cmd_doc_uninstall_lidfax: "Видалити LidFax"
   _cmd_doc_watcherbl: "<module> - Ввімкнути/вимкнути наглядача в поточному чаті"
   _cmd_doc_watcher: "<модуль> - Керування глобальними правилами наглядача\nАргументи:\n[-c - тільки в чатах]\n[-p - тільки в пп]\n[-o - тільки вихідні]\n[-i - тільки вхідні]"
   _cmd_doc_watchers: "Показати активних наглядачів"
@@ -181,8 +193,16 @@ lidfax_settings:
   core_protection_confirm: "⚠️ <b>УВАЖНО ПРОЧИТАТЙТЕ!</b>\n\nВидаляючи захист ядра, ви підтверджуєте, що знаєте що це і для чого воно. В звичайному сценарії життя вам <b>не треба</b>. Якщо ви не розробник, вам <b>не треба</b>. Якщо ви не впевнені, вам <b>не треба</b>.\n\n<b>Ви впевнені, що хочете видалити захист ядра?</b>"
   core_protection_btn: "🔓 Видалити захист ядра"
   core_protection_removed: "🔓 <b>Захист ядра успішно видалений</b>"
+  _cmd_doc_invoke: "<модуль або core> <метод> — Викликати внутрішній метод налагодження. Лише для розробників"
+  no_args: "🚫 <b>Вкажи аргументи</b>"
+  module404: "🚫 <b>Модуль</b> <code>{}</code> <b>не знайдено</b>"
+  invoke404: "🚫 <b>Метод налагодження</b> <code>{}</code> <b>не знайдено</b>"
+  invoking: "⏳ Викликаю метод <code>{}</code> модуля <code>{}</code>…"
+  invoke: "👍 Виконано метод <code>{}</code>\n\n🔵 <b>Результат</b>\n{}"
+  _cmd_doc_remove_core_protection: "Вимкнути захист вбудованих модулів після підтвердження"
 
 terminal:
+  name: "Terminal"
   fw_protect: "Затримка між редагуваннями"
   what_to_kill: "<emoji document_id=5460967491419270149>🚫</emoji> <b>Дай відповідь на команду, що виконується для її завершення</b>"
   kill_fail: "<emoji document_id=5460967491419270149>🚫</emoji> <b>Не можу вбити процес</b>"
@@ -193,7 +213,7 @@ terminal:
   stdout: "\n<b>📼 Stdout:</b>\n<pre><code class=\"language-stdout\">"
   stderr: "</code></pre>\n\n<b><emoji document_id=5460967491419270149>🚫</emoji> Stderr:</b>\n<pre><code class=\"language-stderr\">"
   end: "</code></pre>"
-  auth_fail: "<emoji document_id=5460967491419270149>🚫</emoji> <b>Аутентифікація невдала, спробуй ще раз</b>"
+  auth_failed: "<emoji document_id=5460967491419270149>🚫</emoji> <b>Аутентифікація невдала, спробуй ще раз</b>"
   auth_needed: '<emoji document_id=5472308992514464048>🔐</emoji><a href="tg://user?id={}"> Необхідна аутентифікація</a>'
   auth_msg: "<emoji document_id=5472308992514464048>🔐</emoji> <b>Будь-ласка, відредагуй це повідомлення з паролем від рута для</b> <code>{}</code> <b>, щоб виконати</b> <code>{}</code>"
   auth_locked: "<emoji document_id=5460967491419270149>🚫</emoji> <b>Аутентифікація не вдалась. Спробуй пізніше</b>"
@@ -203,8 +223,10 @@ terminal:
   _cmd_doc_apt: "Скорочення для '.terminal apt'"
   _cmd_doc_terminal: "<команда> - Запустити команду в системі"
   _cmd_doc_terminate: "[-f to force kill] - Дай відповідь на повідомлення, щоб вбити процес"
+  _cls_doc: "Виконує команди в терміналі"
 
 lidfax_backup:
+  name: "LidFaxBackup"
   period: "⌚️ <b>Юніт «ALPHA»</b> створює регулярні резервні копії. Ці налаштування можна змінити пізніше.\n\nБудь-ласка, оберіть періодичність резервного копіювання"
   saved: "✅ Періодичність збережено! Її можна змінити за допомогою .set_backup_period"
   never: "✅ Я не буду робити автоматичні резервні копії. Можна скасувати використовуючи .set_backup_period"
@@ -223,6 +245,7 @@ lidfax_backup:
   _cmd_doc_set_backup_period: "<час в годинах> - Встановити частоту бекапів"
 
 presets:
+  name: "Presets"
   _fun_title: "🪩 Розважальні модулі"
   _fun_desc: "Кумедні модулі — анімації, спам, ігри, та ін."
   _chat_title: "👥 Модулі адміністрування чату"
@@ -239,8 +262,11 @@ presets:
   installing_module: "<emoji document_id=5451732530048802485>⏳</emoji> <b>Встановлення набору</b> <code>{}</code> <b>({}/{} модулів)...</b>\n\n<emoji document_id=5470093614023449749>⛄️</emoji> <i>Встановлення модуля {}...</i>"
   installed: "<emoji document_id=5436040291507247633>🎉</emoji> <b>Набір</b> <code>{}</code> <b>встановлено!</b>"
   already_installed: "✅ [Встановлено]"
+  _cls_doc: "Пропонує готові набори модулів"
+  _cmd_doc_presets: "Показати набори модулів"
 
 settings:
+  name: "Settings"
   installation: '<emoji document_id=5363805650327450240>▪️</emoji> Установка дуже легка! Достатньо написати в термінал твого сервера:
 
 <pre><code class="language-bash">sudo apt update &amp;&amp; sudo apt upgrade -y &amp;&amp; sudo apt install git &amp;&amp; sudo apt install python3-pip &amp;&amp; git clone https://github.com/sz3333/LidFax-userbot &amp;&amp; cd Heroku &amp;&amp; pip install -r requirements.txt &amp;&amp; python3 -m hikka</code></pre>
@@ -251,8 +277,7 @@ settings:
 <emoji document_id=5787313834012184077>🔐</emoji> Аргумент <code>--root</code> дозволяє запустити Лiдфакс від <b>root користувача</b>.
 
 <emoji document_id=5785209342986817408>🌎</emoji> Аргумент <code>--no-web</code> відкриває процес входу в ваш обліковий запис <b>прямо в терміналі, а не через посилання</b> <code>{}.lhr.life</code>.'
-
-  too_many_args: "<emoji document_id=5460967491419270149>🚫</emoji> <bЗанадто багато аргументів</b>"
+  too_many_args: "<emoji document_id=5460967491419270149>🚫</emoji> <b>Занадто багато аргументів</b>"
   blacklisted: "<emoji document_id=5197474765387864959>👍</emoji> <b>Чат {} додано до чорного списку юзербота</b>"
   unblacklisted: "<emoji document_id=5197474765387864959>👍</emoji> <b>Чат {} видалено з чорного списку юзербота</b>"
   user_blacklisted: "<emoji document_id=5197474765387864959>👍</emoji> <b>Користувача {} додано до чорного списку юзербота</b>"
@@ -269,7 +294,7 @@ settings:
   alias_removed: "<emoji document_id=5197474765387864959>👍</emoji> <b>Аліас</b> <code>{}</code> <b>видалено</b>."
   no_alias: "<emoji document_id=5460967491419270149>🚫</emoji> <b>Аліаса</b> <code>{}</code> <b>не існує</b>"
   db_cleared: "<emoji document_id=5197474765387864959>👍</emoji> <b>Базу очищена</b>"
-  hikka: "{} <b>{}.{}.{}</b> <i>{}</i>\n\n<b><emoji document_id=5289608677244811430>📁</emoji> <b>Telethon:</b> <i>1.37.0</i>\n\n<emoji document_id=5228879218363872764>⌨</emoji> <b>Developer: DepositUser.t.me</b>\n<emoji document_id=5375368793209972850>🖋</emoji> <b>Ми шукаємо дизайнера для нашого юзербота, якщо зацікавили пишіть в пм: DepositUser.t.me</b>"
+  hikka: "{} <b>{}.{}.{}</b> <i>{}</i>\n\n<emoji document_id=5289608677244811430>📁</emoji> <b>Telethon:</b> <i>1.37.0</i>\n\n<emoji document_id=5228879218363872764>⌨</emoji> <b>Developer: DepositUser.t.me</b>\n<emoji document_id=5375368793209972850>🖋</emoji> <b>Ми шукаємо дизайнера для нашого юзербота, якщо зацікавили пишіть в пм: DepositUser.t.me</b>"
   _cls_doc: "Керування базовими налаштуваннями юзербота"
   confirm_cleardb: "⚠️ <b>Ви впевнені, що хочете зкинути базу даних?</b>"
   cleardb_confirm: "🗑 Очистити базу"
@@ -282,12 +307,15 @@ settings:
   _cmd_doc_blacklistuser: "[користувач] - Заборонити користувачу виконувати команди"
   _cmd_doc_cleardb: "Очистити базу даних"
   _cmd_doc_delalias: "Видалити аліас для команди"
-  _cmd_doc_hikka: "Показати версію LidFax"
+  _cmd_doc_lidfax: "Показати версію LidFax"
   _cmd_doc_setprefix: "<префікс> - Встановити префікс команд"
   _cmd_doc_unblacklist: "[чат] - Увімкнути бота де-небудь"
   _cmd_doc_unblacklistuser: "[користувач] - Дозволити користувачу виконувати команди"
+  _cfg_nonstandart_prefixes: "Дозволити префікси з кількох символів і прапори"
+  _cmd_doc_installation: "Показати інструкцію зі встановлення"
 
 lidfax_config:
+  name: "LidFaxConfig"
   choose_core: "⚙️ <b>Обери категорію</b>"
   configure: "⚙️ <b>Обери модуль для налаштування</b>"
   configure_lib: "📦 <b>Обери бібліотеку для налаштування</b>"
@@ -325,13 +353,16 @@ lidfax_config:
   _cmd_doc_fconfig: "<модуль> <налаштування> <значення> - встановити значення конфігу для модуля"
 
 inline_stuff:
+  name: "InlineStuff"
   bot_username_invalid: "<emoji document_id=5460967491419270149>🚫</emoji> <b>Неправильний нік бота. Він має закінчитися на</b> <code>bot</code> <b>і бути не коротше ніж 5 символів</b>"
   bot_username_occupied: "<emoji document_id=5460967491419270149>🚫</emoji> <b>Такий нік бота вже зайнятий</b>"
   bot_updated: "<emoji document_id=6318792204118656433>🎉</emoji> <b>Налаштування збережені. Для їх застосування треба перезавантажити юзербота</b>"
   this_is_hikka: "☃️ <b>Привіт! Це LidFax — потужний модульний Telegram юзербот. Ви можете встановити його на свій акаунт!</b>\n\n<b>🌍 <a href=\"https://github.com/sz3333/LidFax-userbot\">GitHub</a></b>\n<b>👥 <a href=\"https://t.me/lidfax_talks\">Чат підтримки</a></b>"
-  _cmd_doc_ch_hikka_bot: "<юзернейм> - Змінити юзернейм інлайн бота"
+  _cmd_doc_ch_lidfax_bot: "<юзернейм> - Змінити юзернейм інлайн бота"
+  _cls_doc: "Забезпечує роботу інлайн-бота"
 
 test:
+  name: "Tester"
   set_loglevel: "<emoji document_id=5460967491419270149>🚫</emoji> <b>Вкажи рівень логів числом або рядком</b>"
   no_logs: "<emoji document_id=5363948200291998612>🤷‍♀️</emoji> <b>У тебе немає логів рівня</b> <code>{}</code><b>.</b>"
   configping: "Ваш текст. Ви можете використовувати заміщення: {ping} - Це ваш пінг, {uptime} - Це ваш час роботи. {ping_hint} - Це той самий підказка, що й у модулі lidfax, вона вибирається випадково, також ви можете вказати цю підказку у конфігурації. Ви можте використовувати плейсхолдер {hostname} якщо вам потрібен hostname вашого сервера"
@@ -345,7 +376,6 @@ test:
   confidential: "⚠️ <b>Рівень логів</b> <code>{}</code> <b>може містити особисту інформацію, будь обережний</b>"
   confidential_text: "⚠️ <b>Рівень логів</b> <code>{0}</code> <b>може містити особисту інформацію, будь обережний</b>\n<b>Напиши</b> <code>.logs {0} force_insecure</code><b>, щоб надіслати логи ігноруючи попередження</b>"
   choose_loglevel: "💁‍♂️ <b>Вибери рівень логів</b>"
-  _cmd_doc_dump: "Показати інформацію про повідомлення"
   _cmd_doc_logs: "<рівень> - Надсилає лог-файл. Рівні нижче WARNING можуть містити особисту інфомрацію."
   _cmd_doc_suspend: "<час> - Заморозити бота на деякий час"
   _cmd_doc_ping: "Перевіряє швидкість відгуку юзербота"
@@ -354,8 +384,11 @@ test:
   cancel: "🚫 Скасування"
   logs_cleared: "🗑 <b>Логи очищено</b>"
   _cmd_doc_clearlogs: "Очистити логи"
+  _cmd_doc_debugmod: "[модуль] — Відкрити модуль для налагодження та відстежувати зміни в реальному часі"
+  bad_module: "🚫 <b>Модуль не знайдено</b>"
 
 update_notifier:
+  name: "UpdateNotifier"
   update_required: "🆕 <b>Доступне оновлення LidFax!</b>\n\nОпубліковано нову версію LidFax.\n🔮 <b>LidFax <s>{}</s> -> {}</b>\n\n{}"
   more: "\n<i><b>🎥 І ще {}...</b></i>"
   _cfg_doc_disable_notifications: "Вимкнути сповіщення про оновлення"
@@ -363,8 +396,11 @@ update_notifier:
   update: "🔄 Оновити"
   ignore: "🚫 Ігнорувати"
   changelog: '<emoji document_id=5434144690511290129>📰</emoji> <b>Список змін останнього великого оновлення:</b><pre><code class="language-lidfax">{}</code></pre>'
+  _cls_doc: "Перевіряє наявність оновлень LidFax"
+  _cmd_doc_changelog: "Показати зміни останнього великого оновлення"
 
 updater:
+  name: "Updater"
   source: "<emoji document_id=5456255401194429832>📖</emoji> <b>Вихідний код можна прочитати</b> <a href='{}'>тут</a>"
   restarting_caption: "<emoji document_id=5328274090262275771>🕗</emoji> <b>Твій {} перезавантажується...</b>"
   downloading: "<emoji document_id=5328274090262275771>🕗</emoji> <b>Завантаження оновлень...</b>"
@@ -387,6 +423,7 @@ updater:
   _cmd_doc_update: "Завантажує оновлення юзербота"
 
 api_protection:
+  name: "APILimiter"
   warning: "⚠️ <b>УВАГА!</b>\n\nАкаунт вийшов за ліміти запитів, зазначені в конфігурації. З метою запобігання флуду Telegram API, юзербот був <b>повністю заморожений</b> на {} секунд. Додаткова інформація прикріплена у файлі нижче. \n\nРекомендується звернутися по допомогу до <code>{prefix}support</code> групу!\n\nЯкщо ти вважаєш, що це запланована поведінка юзербота, просто почекай, доки закінчиться таймер, і наступного разу, коли заплануєш виконувати таку ресурсовитратну операцію, використовуй <code>{prefix}suspend_api_protect</code> &lt;час у секундах&gt;"
   args_invalid: "<emoji document_id=5460967491419270149>🚫</emoji> <b>Неправильні аргументи</b>"
   suspended_for: "<emoji document_id=5458450833857322148>👌</emoji> <b>Захист API вимкнено на {} секунд</b>"
@@ -407,13 +444,15 @@ api_protection:
   _cmd_doc_api_fw_protection: "Увімкнути/вимкнути захист API"
   _cmd_doc_debugger: "Показати PIN Werkzeug"
   _cmd_doc_suspend_api_protect: "<час у секундах> - Заморозити захист API на N секунд"
+  _cls_doc: "Обмежує частоту запитів до API Telegram"
 
 help:
+  name: "Help"
   undoc: "🦥 Немає опису"
   all_header: "<b>{} модулів доступно, {} приховано:</b>"
   no_mod: "🚫 <b>Вкажи модуль(-і), які потрібно приховати</b>"
   hidden_shown: "<b>{} модулів приховано, {} модулів показано:</b>\n{}\n{}"
-  support: "{} <b>Посилання на</b> <a href='https://t.me/lidfax_talks'>чат допомоги</a></b>"
+  support: "{} <b>Посилання на</b> <a href='https://t.me/lidfax_talks'>чат допомоги</a>"
   _cls_doc: "Показує допомогу за модулями"
   partial_load: "<emoji document_id=5355133243773435190>☝️</emoji> <b>Юзербот ще не завантажився повністю, тому показані не всі модулі</b>"
   not_exact: "<emoji document_id=5355133243773435190>☝️</emoji> <b>Точного збігу не знайшлося, тому було обрано найбільш підходяще</b>"
@@ -423,8 +462,10 @@ help:
   _cmd_doc_help: "[модуль] [-f] - Показати команди"
   _cmd_doc_helphide: "<модуль або модулі> - Сховати модуль(-і) з help\n*Розділяй модулі пробілами"
   _cmd_doc_support: "Показати посилання на чат допомоги LidFax"
+  offchats: "💬 <b>Посилання на</b> <a href='https://t.me/lidfax_talks'>чат допомоги</a>"
 
 lidfax_info:
+  name: "LidFaxInfo"
   owner: "Власник"
   version: "Версія"
   build: "Збірка"
@@ -444,11 +485,13 @@ lidfax_info:
   setinfo_no_args: "<emoji document_id=5370881342659631698>😢</emoji> <b>Тобі потрібно вказати текст для кастомного інфо</b>"
   setinfo_success: "<emoji document_id=5436040291507247633>🎉</emoji> <b>Текст інфо успішно змінено</b>"
   desc: "<emoji document_id=5470093614023449749>⛄️</emoji> <b>Що таке Userbot?</b>\n\n<emoji document_id=5472238129849048175>😎</emoji> Userbot - це <b>стороння програма</b>, яка взаємодіє з Telegram API для виконання <b>автоматизованих завдань від імені користувача</b>. Юзерботи можуть використовуватися для автоматизації різних завдань, таких як <b>надсилання повідомлень, приєднання до каналів, завантаження медіафайлів і багато іншого</b>.\n\n<emoji document_id=5474667187258006816>😎</emoji> Юзерботи відрізняються від звичайних ботів у Telegram тим, що <b>вони працюють на акаунті користувача</b>, а не на бот-акаунті. Це означає, що вони можуть мати доступ до більшої кількості функцій і мають більшу гнучкість у плані виконання дій.\n\n<emoji document_id=5472267631979405211>🚫</emoji> Однак важливо зазначити, що <b>юзерботи офіційно не підтримуються Telegram</b> і їх використання може порушувати умови використання платформи. Тому <b>користувачі мають бути обережними під час їх використання</b> і переконатися, що на їхньому акаунті не виконується шкідливий код.\n\n"
-  _cmd_doc_hikkainfo: "Надіслати інформацію на кшталт 'Що таке Лiдфакс?'"
+  _cmd_doc_lidfaxinfo: "Надіслати інформацію на кшталт 'Що таке Лiдфакс?'"
   _cmd_doc_info: "Надсилає інформацію про бота"
   _cmd_doc_setinfo: "<текст> - Змінити текст у .info"
+  _cls_doc: "Показує відомості про юзербота"
 
 loader:
+  name: "Loader"
   loadmod_pm_timeout: "Будь ласка, зачекайте 10 секунд перед підтвердженням цієї дії"
   loadmod_not_allowed_fresh_pm: "<emoji document_id=5449570787109401454>⚠️</emoji> <b><u>Уважно прочитайте це!</u></b> <emoji document_id=5449570787109401454>⚠️</emoji>\n\n<b>Ви намагаєтеся завантажити модуль в приватні повідомлення з користувачем, якого не знаєте.</b> Модули, не подтверждённые разработчиком, могут вызвать много проблем, от <b>манипуляций с вашей учётной записью до удаления учётной записи или компрометации сессии</b>. Если вы знаете этого пользователя и <b><u>100%</u></b> доверяете ему, подождите несколько дней и попробуйте снова."
   link: "<emoji document_id=5256113064821926998>📁</emoji> <b>Файл</b> {class_name}\n\n<emoji document_id=5470093614023449749>⛄️</emoji> <b>{prefix}lm у відповідь на це повідомлення до установити</b>\n\n<emoji document_id=5449385734148487483>⛄️</emoji> <code>{prefix}dlm {url}</code>\n\n{not_exact}"
@@ -501,20 +544,19 @@ loader:
   share_link_doc: "Вказувати посилання на модуль після завантаження через .dlm"
   modlink: "\n\n<emoji document_id=6037284117505116849>🌐</emoji> <b>Посилання:</b> <code>{}</code>"
   blob_link: "\n\n<emoji document_id=5312383351217201533>⚠️</emoji> <b>Не використовуй `blob` посилання для завантаження модулів. Краще завантажувати з `raw`</b>"
-  raw_link: "\n<emoji document_id=6037284117505116849>🌐</emoji> <b>Посилання:</b> <code>{}</code>"
   suggest_subscribe: "\n\n⭐️ <b>Цей модуль зроблений {}. Підписатися на нього, щоб підтримати розробника?</b>"
   subscribe: "💬 Підписатися"
   no_subscribe: "🚫 Не підписуватись"
   subscribed: "💬 Підписався!"
-  unsubscribed: "🚫 Я більше не буду пропонувати підписатися на цей канал"
+  not_subscribed: "🚫 Я більше не буду пропонувати підписатися на цей канал"
   confirm_clearmodules: "⚠️ <b>Ви впевнені, що хочете вивантажити всі модулі?</b>"
   clearmodules: "🗑 Вивантажити модулі"
   cancel: "🚫 Скасування"
   overwrite_module: "<emoji document_id=5454225457916420314>😖</emoji> <b>Цей модуль спробував перезаписати вбудований (</b><code>{}</code><b>)</b>\n\n<emoji document_id=5472146462362048818>💡</emoji><i> Це не помилка, а захід безпеки, необхідний для запобігання заміни вбудованих модулів усяким мотлохом. Не повідомляйте про неї в support чаті</i>"
-  overwrite_command: "<emoji document_id=5454225457916420314>😖</emoji> <b>Цей модуль спробував перезаписати вбудовану команду (</b><code>{}</code><b>)</b>\n\n<emoji document_id=5472146462362048818>💡</emoji><i> Це не помилка, а захід безпеки, необхідний для запобігання заміни команд вбудованих модулів усіляким мотлохом. Не повідомляйте про неї в support чаті</i>"
+  overwrite_command: "<emoji document_id=5454225457916420314>😖</emoji> <b>Цей модуль спробував перезаписати вбудовану команду (</b><code>{}{}</code><b>)</b>\n\n<emoji document_id=5472146462362048818>💡</emoji><i> Це не помилка, а захід безпеки, необхідний для запобігання заміни команд вбудованих модулів усіляким мотлохом. Не повідомляйте про неї в support чаті</i>"
   unload_core: "<emoji document_id=5454225457916420314>😖</emoji> <b>Ти не можеш вивантажити вбудований модуль</b> <code>{}</code><b></b>\n\n<emoji document_id=5472146462362048818>💡</emoji><i> Це не помилка, а захід безпеки, необхідний для запобігання заміни вбудованих модулів усяким мотлохом. Не повідомляйте про неї в support чаті</i>"
   cannot_unload_lib: "<emoji document_id=5454225457916420314>😖</emoji> <b>Ти не можеш вивантажити бібліотеку</b>"
-  wait_channel_approve: "<emoji document_id=5469741319330996757>💫</emoji> <b>Модуль</b> <code>{}</code> <b>запитує дозвіл на вступ до каналу <a href=\"https://t.me/{}\">{}</a>.\n\n<b><emoji document_id=\"5467666648263564704\">❓</emoji> Причина: {}</b>\n\n<i>Очікування <a href=\"https://t.me/{}\">підтвердження</a>...</i>"
+  wait_channel_approve: "<emoji document_id=5469741319330996757>💫</emoji> <b>Модуль</b> <code>{}</code> <b>запитує дозвіл на вступ до каналу <a href=\"https://t.me/{}\">{}</a>.</b>\n\n<b><emoji document_id=\"5467666648263564704\">❓</emoji> Причина: {}</b>\n\n<i>Очікування <a href=\"https://t.me/{}\">підтвердження</a>...</i>"
   installing: "<emoji document_id=5325792861885570739>🕔</emoji> <b>Встановлюю модуль</b> <code>{}</code><b>...</b>"
   repo_exists: "<emoji document_id=5460967491419270149>🚫</emoji> <b>Репозиторій</b> <code>{}</code> <b>вже додано</b>"
   repo_added: "<emoji document_id=5458538099002863737>✅</emoji> <b>Репозиторій</b> <code>{}</code> <b>додано</b>"
@@ -524,8 +566,13 @@ loader:
   _cmd_doc_addrepo: "Додати додатковий репозиторій"
   _cmd_doc_delrepo: "Видалити додатковий репозиторій"
   basic_auth_doc: "Авторизація для доступу до репозиторію"
+  "404": "🚫 <b>Модуль не знайдено</b>"
+  args: "❌ <b>Вкажи аргументи</b>"
+  _cmd_doc_ml: "<модуль> — Надіслати модуль файлом"
+  result: "📦 <b>{name}</b>\nРозробник — {dev}\n\n{cls_doc}\n\n<b>Команди</b>\n{commands}"
 
 translations:
+  name: "Translations"
   lang_saved: "{} <b>Мову збережено!</b>"
   pack_saved: "<emoji document_id=5197474765387864959>👍</emoji> <b>Пакет перекладів збережено!</b>"
   incorrect_language: "<emoji document_id=5460967491419270149>🚫</emoji> <b>Вказано неправильну мову</b>"
@@ -540,8 +587,10 @@ translations:
   rpc_error: "<emoji document_id=5877477244938489129>🚫</emoji> <b>Команда</b> <code>{}</code> <b>не вдалася через помилку RPC:</b> <code>{}</code>"
   _cmd_doc_dllangpack: "[посилання на пк | без аргументів щоб видалити] - Змінити зовнішній пак"
   _cmd_doc_setlang: "[мови] - Змінити стандартну мову"
+  _cls_doc: "Керує мовами та перекладами юзербота"
 
 eval:
+  name: "Evaluator"
   eval: "<emoji document_id={}>💻</emoji><b> Код:</b>\n<pre><code class=\"language-{}\">{}</code></pre>\n\n<emoji document_id=5197688912457245639>✅</emoji><b> Результат:</b>\n<pre><code class=\"language-{}\">{}</code></pre>"
   err: "<emoji document_id={}>💻</emoji><b> Код:</b>\n<pre><code class=\"language-{}\">{}</code></pre>\n\n<emoji document_id=5460967491419270149>🚫</emoji> <b>Помилка:</b>\n<pre><code class=\"language-{}\">{}</code></pre>"
   _cls_doc: "Виконує код різними мовами програмування"
@@ -556,6 +605,7 @@ eval:
   _cmd_doc_eruby: "Виконує Ruby код"
 
 translate:
+  name: "Translator"
   no_args: "<emoji document_id=5460967491419270149>❌</emoji> <b>Немає аргументів</b>"
   error: "<emoji document_id=5460967491419270149>❌</emoji> <b>Йосип драний, це ж помилка</b>"
   language: "uk"
@@ -563,12 +613,14 @@ translate:
   _cmd_doc_tr: "[мова] [текст] - Перекласти текст"
 
 quickstart:
+  name: "Quickstart"
   base: "☃️🇺🇦 <b>Привіт.</b> Твій юзербот <b>LidFax</b> встановлено.\n\n❓ <b>Потрібна допомога?</b> Заходь до нашого чату, у ньому ми допомагаємо <b>усім</b>.\n\n📼 <b>Ти можеш шукати та встановлювати модулі через </b><code>.heta</code><b>. Просто введи пошуковий запит і натисни ⛩ Install на потрібному модулі</b>\n\n📣 <b>Зазирни в канали з модулями, створеними ком'юніті: <a href=\"https://t.me/lidfax_ub/2\">показати</a></b>\n\n💁‍♀️ <b>Швидкий гайд:</b>\n\n1️⃣ <b>Напиши</b> <code>.help</code> <b>щоб побачити список модулів</b>\n2️⃣ <b>Напиши</b> <code>.help &lt;Назву модуля/команди&gt;</code> <b>щоб побачити опис модуля</b>\n3️⃣ <b>Напиши</b> <code>.dlm &lt;посилання&gt;</code> <b>щоб завантажити модуль з посилання</b>\n4️⃣ <b>Напиши</b> <code>.lm</code> <b>відповіддю на файл, щоб завантажити модуль із нього</b>\n5️⃣ <b>Напиши</b> <code>.ulm &lt;Назву модуля&gt;</code> <b>щоб вивантажити модуль</b>\n\n💡 <b>LidFax підтримує модулі з Friendly-Telegram та GeekTG, а також свої особисті.</b>\n"
   railway: "🚂 <b>Ти встановив юзербота на Railway, вітаю!</b>. На цій платформі ти отримуєш лише <b>500 безкоштовних годин на місяць</b>. Коли ліміт буде досягнуто, твій <b>юзербот буде заморожено</b>. Наступного місяця <b>ти повинен будеш перейти на https://railway.app і перезапустити його</b>."
   lavhost: "✌️ <b>Ти встановив юзербота на LavHost, вітаю!</b>. Усі новини про хост - @lavhost. Усі питання про хост - @lavhostchat"
   language_saved: "🇺🇦 Мова збережена!"
   language: "🇺🇦 Українська"
   btn_support: "🥷 Чат підтримки"
+  _cls_doc: "Знайомить із юзерботом після встановлення"
 
 $validators:
   boolean: "логічним значенням"
@@ -605,6 +657,7 @@ $validators:
   emoji_max_len: "не більше {max_len} ємоджі"
   emoji: "ємоджі"
   entity_like: "посилання на сутність, ім'я користувача або Telegram ID"
+  negative: "від’ємним "
 
 $inline:
   opening_form: " <b>Відкриваю форму...</b>"
@@ -624,7 +677,8 @@ $inline:
   button403: "Ви не можете натиснути на цю кнопку!"
   keep_id: "⚠️ Не видаляйте ID! {}"
 
-LidFaxAnalytics:
+lidfax_analytics:
+  name: "LidFaxAnalytics"
   analytics_sent: |
     <b>УВАГА!</b>
 
@@ -641,3 +695,35 @@ LidFaxAnalytics:
   btn_delete: "❌ Видалити"
   analytics_kept: "✅ Дані збережено"
   analytics_deleted: "✅ Дані видалено з сервера"
+  _cls_doc: "Керує статистикою використання LidFax"
+
+executor:
+  name: "Executor"
+  _cls_doc: "Виконує код Python"
+  _cmd_doc_exec: "Виконати код Python"
+  no_phone: "Приховувати номер телефону у виводі"
+  no_code: "❌ <b>Використання</b> <code>{}exec [код Python]</code>"
+  executing: "🔄 <b>Виконую код…</b>"
+  input_prompt: "📥 <b>Введи дані</b> {prompt}"
+  input_waiting: "📥 <b>Чекаю на введення…</b>"
+  result_no_error: "✅ <b>Результат:</b>\n<pre><code class=\"language-python\">{result}</code></pre>\n"
+  result_error: "🚫 <b>Помилка:</b>\n<pre><code class=\"language-python\">{result}</code></pre>\n"
+  res_return: "💾 <b>Код повернув:</b>\n<pre><code class=\"language-python\">{res}</code></pre>\n"
+  result: "💻 <b>Код:</b>\n<pre><code class=\"language-python\">{code}</code></pre>\n{result}⏳ <b>Виконано за {time} с</b>"
+
+Send:
+  name: "Send"
+  error_send: "❌ Вкажи текст повідомлення."
+  _cmd_doc_send: "<текст> — Надіслати повідомлення"
+  _cmd_doc_sendclosedtopic: "<текст> — Надіслати повідомлення в закриту тему"
+  _cmd_doc_sendpm: "<користувач> [текст або відповідь] — Надіслати приватне повідомлення"
+  _cmd_doc_ibsend: "<текст> — Надіслати повідомлення через інлайн-форму"
+  _cls_doc: "Надсилає повідомлення в чати та приватні розмови"
+
+FHeta:
+  name: "FHeta"
+  fetch_failed: "❌ Не вдалося перевірити оновлення FHeta."
+  _cmd_doc_fheta: "<запит> — Знайти модулі"
+  _cmd_doc_fupdate: "Перевірити оновлення FHeta"
+  _ihandle_doc_fheta: "<запит> — Знайти модулі"
+  _cls_doc: "Шукає модулі та перевіряє оновлення FHeta"
