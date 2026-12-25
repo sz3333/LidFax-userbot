@@ -1,5 +1,6 @@
 """Offline regression checks. Run with python -m unittest discover -s tests."""
 
+import asyncio
 import builtins
 import json
 import sys
@@ -15,8 +16,8 @@ import hikka
 stubs = {
     name: MagicMock()
     for name in (
-        "requests", "git", "grapheme", "emoji", "aiogram.types", "lidfaxtl",
-        "lidfaxtl.hints", "lidfaxtl.extensions.html", "lidfaxtl.tl.types", "lidfaxtl.tl.custom.message",
+        "aiogram.exceptions", "requests", "git", "grapheme", "emoji", "aiogram.types", "lidfaxtl",
+        "lidfaxtl.utils", "lidfaxtl.hints", "lidfaxtl.extensions.html", "lidfaxtl.tl.types", "lidfaxtl.tl.custom.message",
         "lidfaxtl.tl.functions.account", "lidfaxtl.tl.functions.channels",
         "lidfaxtl.tl.functions.messages", "lidfaxtl.errors.rpcerrorlist",
         "hikka.main", "hikka.tl_cache", "hikka.inline.types", "hikka.version",
@@ -25,6 +26,8 @@ stubs = {
     )
 }
 stubs["hikka.main"].__name__ = "hikka.main"
+stubs["hikka.version"].__version__ = (1, 7, 1)
+stubs["hikka.version"].branch = "stable"
 stubs["hikka.translations"].SUPPORTED_LANGUAGES = ["en"]
 stubs["hikka.translations"].translator.getdict.side_effect = (
     lambda key, **kwargs: {"en": key}
@@ -38,7 +41,12 @@ with patch.dict(sys.modules, stubs), patch.dict(vars(hikka)):
     with patch.object(builtins, "__import__", builtins.__import__), patch.object(
         Path, "mkdir"
     ):
-        from hikka.loader import Modules
+        from hikka.loader import InfiniteLoop, Modules, StopLoop
+        from hikka._local_storage import LocalStorage, RemoteStorage
+        from hikka.modules.lidfax_backup import LidFaxBackupMod
+        from hikka.modules.lidfax_info import LidFaxInfoMod
+        from hikka.modules.loader import LoaderMod
+        from hikka.modules.update_notifier import UpdateNotifier
         from hikka.dispatcher import CommandDispatcher
         from hikka.modules.settings import CoreMod
         from hikka.modules.lidfax_config import LidFaxConfigMod
@@ -294,3 +302,126 @@ class CommandTests(unittest.IsolatedAsyncioTestCase):
         await module._multi_choice_set_value(AsyncMock(), "test", "flags", 1)
         self.assertEqual(config["flags"], [2])
         self.assertTrue(config._config["flags"]._save_marker)
+
+
+class ModuleRegressionTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        modules = patch.object(hikka, "validators", validators, create=True)
+        modules.start()
+        self.addCleanup(modules.stop)
+
+    async def test_loop_can_restart_after_stop_clause_and_cancellation(self):
+        handler = AsyncMock(side_effect=StopLoop())
+        loop = InfiniteLoop(handler, 60, True, False, None)
+        loop.module_instance = SimpleNamespace()
+        loop.start()
+        await asyncio.wait_for(loop._task, 1)
+        self.assertFalse(loop.status)
+        handler.side_effect = None
+        loop.start()
+        await asyncio.sleep(0)
+        self.assertTrue(loop.status)
+        await asyncio.wait_for(loop.stop(), 1)
+        self.assertEqual(handler.await_count, 2)
+        self.assertFalse(loop.status)
+
+    async def test_changing_backup_schedule_while_running(self):
+        module = LidFaxBackupMod()
+        state = {"period": 3600, "last_backup": 1000}
+        module.get = state.get
+        module.set = state.__setitem__
+        module.strings = lambda key: key
+        module._db = {}
+        module._backup_channel = SimpleNamespace(id=123)
+        module.inline = MagicMock()
+        send = module.inline.bot.send_document = AsyncMock()
+        tick = module.handler.func
+        with patch.object(utils, "answer", AsyncMock()), patch("time.time") as now:
+            now.return_value = 2000
+            await asyncio.wait_for(tick(module), 1)
+            await module.set_backup_period(".set_backup_period 0")
+            now.return_value = 5000
+            await tick(module)
+            send.assert_not_awaited()
+            await module._set_backup_period(AsyncMock(), 2)
+            now.return_value = 12199
+            await asyncio.wait_for(tick(module), 1)
+            send.assert_not_awaited()
+            now.return_value = 12200
+            await tick(module)
+            await tick(module)
+            send.assert_awaited_once()
+
+    async def test_notifier_reads_one_update_per_poll(self):
+        mod = UpdateNotifier()
+        mod.strings = lambda key: {"update_required": "{} {} {}", "more": "+{}"}[key]
+        mod._markup = Mock()
+        mod.tg_id = 1
+        mod.inline = SimpleNamespace(bot=AsyncMock())
+        mod.allclients = []
+        mod.get = Mock(return_value=None)
+        mod.set = Mock()
+        mod._check_update = Mock(return_value=("abc", "def", ["def a < b"] * 12))
+        await mod.poller.func(mod)
+        mod._check_update.assert_called_once()
+        send = mod.inline.bot.send_animation
+        caption = send.await_args.kwargs["caption"]
+        self.assertIn("abc...def", caption)
+        self.assertEqual(caption.count("&lt;"), 10)
+        self.assertTrue(caption.endswith("+2"))
+        await mod.poller.func(mod)
+        send.assert_awaited_once()
+
+    def test_cache_paths_and_failed_replacement(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            storage = LocalStorage.__new__(LocalStorage)
+            storage._path = tmp
+            url = "https://raw.githubusercontent.com/user/modules/"
+            def key(path):
+                return RemoteStorage._parse_url(url + path)[1:]
+            main = key("main/mod.py")
+            self.assertEqual(main, key("refs/heads/main/mod.py"))
+            self.assertNotEqual(main, key("refs/heads/dev/mod.py"))
+            self.assertNotEqual(main, key("main/nested/mod.py"))
+            storage.save(*main, "Привет ☃️")
+            with patch("os.replace", side_effect=OSError), self.assertRaises(OSError):
+                storage.save(*main, "other")
+            self.assertEqual(storage.fetch(*main), "Привет ☃️")
+            self.assertEqual(len(list(Path(tmp).iterdir())), 1)
+
+    async def test_index_and_unavailable_module(self):
+        mod = LoaderMod()
+        mod.allmodules = SimpleNamespace(secure_boot=False, modules=[])
+        old = {"SampleMod": "https://example.org/mod.py"}
+        mod.get = Mock(return_value=old)
+        mod.set = Mock()
+        mod._storage = AsyncMock()
+        class NetworkError(Exception):
+            response = None
+        mod._storage.fetch.side_effect = NetworkError()
+        with patch.object(stubs["requests"], "RequestException", NetworkError):
+            with self.assertLogs("hikka.modules.loader", "WARNING"):
+                self.assertFalse(await mod.download_and_install(old["SampleMod"]))
+        mod.update_modules_in_db()
+        mod.set.assert_called_once_with("loaded_modules", old)
+        response = SimpleNamespace(status_code=200, text="One\nTwo.py\nOne\nThree  \n")
+        with patch.object(utils, "run_sync", AsyncMock(return_value=response)):
+            names = await mod._get_repo("https://example.org")
+        self.assertEqual(names, ["One", "Two", "Three"])
+        self.assertEqual(mod.flush_cache(), 3)
+        self.assertEqual(mod.inspect_cache(), 0)
+
+    async def test_info_uses_media_type_and_text_fallback(self):
+        mod = LidFaxInfoMod()
+        mod.strings = lambda key: key
+        mod._render_info = Mock(return_value="info")
+        self.assertIn("info", mod.hikka_inline_handlers)
+        for extension, kind in (("MP4", "video"), ("gif", "gif"), ("jpg", "photo")):
+            mod.config["banner_url"] = f"https://example.org/file.{extension}?v=1"
+            result = await mod.info(None)
+            self.assertEqual(result[kind], mod.config["banner_url"])
+        mod.config["banner_url"] = ""
+        self.assertEqual((await mod.info(None))["message"], "info")
+        with patch.object(utils, "answer", AsyncMock()) as send:
+            await mod.infocmd("msg")
+            send.assert_awaited_once_with("msg", "info")

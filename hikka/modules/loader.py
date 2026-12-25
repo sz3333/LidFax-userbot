@@ -62,6 +62,7 @@ class LoaderMod(loader.Module):
     def __init__(self):
         self.fully_loaded = False
         self._links_cache = {}
+        self._unavailable_links = set()
         self._storage: RemoteStorage = None
 
         self.config = loader.ModuleConfig(
@@ -160,16 +161,15 @@ class LoaderMod(loader.Module):
         if self.allmodules.secure_boot:
             return
 
-        self.set(
-            "loaded_modules",
-            {
-                **{
-                    module.__class__.__name__: module.__origin__
-                    for module in self.allmodules.modules
-                    if module.__origin__.startswith("http")
-                },
-            },
-        )
+        # A temporary connection failure must not uninstall a saved module.
+        saved = {
+            name: url for name, url in self.get("loaded_modules", {}).items()
+            if url in self._unavailable_links
+        }
+        for module in self.allmodules.modules:
+            if module.__origin__.startswith("http"):
+                saved[module.__class__.__name__] = module.__origin__
+        self.set("loaded_modules", saved)
 
     @loader.command(alias="dlm")
     async def dlmod(self, message: Message, force_pm: bool = False):
@@ -222,21 +222,26 @@ class LoaderMod(loader.Module):
         logger.debug("Loading modules: %s", todo)
         return todo
 
-    async def _get_repo(self, repo: str) -> str:
+    async def _get_repo(self, repo: str) -> typing.List[str]:
         repo = repo.strip("/")
 
         if self._links_cache.get(repo, {}).get("exp", 0) >= time.time():
             return self._links_cache[repo]["data"]
 
-        res = await utils.run_sync(
-            requests.get,
-            f"{repo}/full.txt",
-            auth=(
-                tuple(self.config["basic_auth"].split(":", 1))
-                if self.config["basic_auth"]
-                else None
-            ),
-        )
+        try:
+            res = await utils.run_sync(
+                requests.get,
+                f"{repo}/full.txt",
+                auth=(
+                    tuple(self.config["basic_auth"].split(":", 1))
+                    if self.config["basic_auth"]
+                    else None
+                ),
+                timeout=(5, 15),
+            )
+        except requests.RequestException:
+            logger.warning("Failed to retrieve module index", exc_info=True)
+            return []
 
         if not str(res.status_code).startswith("2"):
             logger.debug(
@@ -246,9 +251,14 @@ class LoaderMod(loader.Module):
             )
             return []
 
+        links = (
+            re.sub(r"\.py$", "", link.strip())
+            for link in res.text.splitlines()
+            if link.strip()
+        )
         self._links_cache[repo] = {
             "exp": time.time() + 5 * 60,
-            "data": [link for link in res.text.strip().splitlines() if link],
+            "data": list(dict.fromkeys(links)),
         }
 
         return self._links_cache[repo]["data"]
@@ -260,7 +270,7 @@ class LoaderMod(loader.Module):
         return {
             repo: {
                 f"Mod/{repo_id}/{i}": f'{repo.strip("/")}/{link}.py'
-                for i, link in enumerate(set(await self._get_repo(repo)))
+                for i, link in enumerate(await self._get_repo(repo))
             }
             for repo_id, repo in enumerate(
                 [self.config["MODULES_REPO"]]
@@ -318,22 +328,29 @@ class LoaderMod(loader.Module):
 
             try:
                 r = await self._storage.fetch(url, auth=self.config["basic_auth"])
-            except requests.exceptions.HTTPError:
+            except requests.RequestException as error:
+                status = getattr(error.response, "status_code", None)
+                if message is None and status not in (404, 410):
+                    self._unavailable_links.add(url)
                 if message is not None:
-                    await utils.answer(message, self.strings("no_module"))
-
+                    key = "no_module" if status in (404, 410) else "load_failed"
+                    await utils.answer(message, self.strings(key))
+                logger.warning("Module download failed", exc_info=True)
                 return MODULE_LOADING_FAILED
+            self._unavailable_links.discard(url)
 
-            await self.load_module(
+            loaded = await self.load_module(
                 r,
                 message,
                 module_name,
                 url,
                 blob_link=blob_link,
             )
-            return MODULE_LOADING_SUCCESS
+            return MODULE_LOADING_SUCCESS if loaded else MODULE_LOADING_FAILED
         except Exception:
             logger.exception("Failed to load %s", module_name)
+            if message is not None:
+                await utils.answer(message, self.strings("load_failed"))
             return MODULE_LOADING_FAILED
 
     async def _inline__load(
@@ -487,7 +504,7 @@ class LoaderMod(loader.Module):
     ):
         if any(
             line.replace(" ", "") == "#scope:ffmpeg" for line in doc.splitlines()
-        ) and os.system("ffmpeg -version 1>/dev/null 2>/dev/null"):
+        ) and not shutil.which("ffmpeg"):
             if isinstance(message, Message):
                 await utils.answer(message, self.strings("ffmpeg_required"))
             return
@@ -541,7 +558,7 @@ class LoaderMod(loader.Module):
                     if isinstance(n, ast.ClassDef)
                     and any(
                         isinstance(base, ast.Attribute)
-                        and base.value.id == "Module"
+                        and base.attr == "Module"
                         or isinstance(base, ast.Name)
                         and base.id == "Module"
                         for base in n.bases
@@ -751,12 +768,15 @@ class LoaderMod(loader.Module):
                         await asyncio.sleep(0.1)
 
                 task = asyncio.ensure_future(inner_proxy())
-                await self.allmodules.send_ready_one(
-                    instance,
-                    no_self_unload=True,
-                    from_dlmod=bool(message),
-                )
-                task.cancel()
+                try:
+                    await self.allmodules.send_ready_one(
+                        instance,
+                        no_self_unload=True,
+                        from_dlmod=bool(message),
+                    )
+                finally:
+                    task.cancel()
+                    await asyncio.gather(task, return_exceptions=True)
             except CoreOverwriteError as e:
                 await core_overwrite(e)
                 return
@@ -841,6 +861,9 @@ class LoaderMod(loader.Module):
             if cmd in instance.commands:
                 self.allmodules.add_alias(alias, cmd)
 
+        if message is None:
+            return MODULE_LOADING_SUCCESS
+
         try:
             modname = instance.strings("name")
         except (KeyError, AttributeError):
@@ -864,9 +887,6 @@ class LoaderMod(loader.Module):
 
         if not isinstance(developer_entity, Channel):
             developer_entity = None
-
-        if message is None:
-            return
 
         modhelp = ""
 
@@ -974,7 +994,7 @@ class LoaderMod(loader.Module):
             for line in doc.splitlines()
         ):
             await utils.answer(message, loaded_msg(), reply_markup=subscribe_markup)
-            return
+            return MODULE_LOADING_SUCCESS
 
         for _name, fun in sorted(
             instance.commands.items(),
@@ -1009,6 +1029,7 @@ class LoaderMod(loader.Module):
             await utils.answer(message, loaded_msg(), reply_markup=subscribe_markup)
         except MediaCaptionTooLongError:
             await message.reply(loaded_msg(False))
+        return MODULE_LOADING_SUCCESS
 
     async def _inline__subscribe(
         self,
@@ -1106,6 +1127,7 @@ class LoaderMod(loader.Module):
             r = await utils.run_sync(
                 requests.get,
                 f"{args}/full.txt",
+                timeout=(5, 15),
                 auth=(
                     tuple(self.config["basic_auth"].split(":", 1))
                     if self.config["basic_auth"]
@@ -1123,7 +1145,7 @@ class LoaderMod(loader.Module):
             await utils.answer(message, self.strings("repo_exists").format(args))
             return
 
-        self.config["ADDITIONAL_REPOS"] += [args]
+        self.config["ADDITIONAL_REPOS"] = [*self.config["ADDITIONAL_REPOS"], args]
 
         await utils.answer(message, self.strings("repo_added").format(args))
 
@@ -1140,7 +1162,10 @@ class LoaderMod(loader.Module):
             await utils.answer(message, self.strings("repo_not_exists"))
             return
 
-        self.config["ADDITIONAL_REPOS"].remove(args)
+        self.config["ADDITIONAL_REPOS"] = [
+            repo for repo in self.config["ADDITIONAL_REPOS"] if repo != args
+        ]
+        self._links_cache.pop(args, None)
 
         await utils.answer(message, self.strings("repo_deleted").format(args))
 
@@ -1165,7 +1190,7 @@ class LoaderMod(loader.Module):
             self._db.set(loader.__name__, "secure_boot", False)
             self._secure_boot = True
         else:
-            for mod in todo.values():
+            for mod in list(todo.values()):
                 await self.download_and_install(mod)
 
             self.update_modules_in_db()
@@ -1185,13 +1210,13 @@ class LoaderMod(loader.Module):
 
     def flush_cache(self) -> int:
         """Flush the cache of links to modules"""
-        count = sum(map(len, self._links_cache.values()))
+        count = self.inspect_cache()
         self._links_cache = {}
         return count
 
     def inspect_cache(self) -> int:
         """Inspect the cache of links to modules"""
-        return sum(map(len, self._links_cache.values()))
+        return sum(len(entry["data"]) for entry in self._links_cache.values())
 
     async def reload_core(self) -> int:
         """Forcefully reload all core modules"""

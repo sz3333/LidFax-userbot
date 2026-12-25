@@ -11,6 +11,7 @@ import contextlib
 import hashlib
 import logging
 import os
+import tempfile
 import typing
 
 import requests
@@ -38,8 +39,7 @@ class LocalStorage:
 
     def _ensure_dirs(self):
         """Ensures that the local storage directory exists."""
-        if not os.path.isdir(self._path):
-            os.makedirs(self._path)
+        os.makedirs(self._path, exist_ok=True)
 
     def _get_path(self, repo: str, module_name: str) -> str:
         return os.path.join(
@@ -54,7 +54,9 @@ class LocalStorage:
         :param module_name: Module name.
         :param module_code: Module source code.
         """
-        size = len(module_code)
+        path = self._get_path(repo, module_name)
+        data = module_code.encode("utf-8")
+        size = len(data)
         if size > MAX_FILESIZE:
             logger.warning(
                 "Module %s from %s is too large (%s bytes) to save to local cache.",
@@ -64,7 +66,8 @@ class LocalStorage:
             )
             return
 
-        if self._total_size + size > MAX_TOTALSIZE:
+        previous_size = os.path.getsize(path) if os.path.isfile(path) else 0
+        if self._total_size - previous_size + size > MAX_TOTALSIZE:
             logger.warning(
                 "Local storage is full, cannot save module %s from %s.",
                 module_name,
@@ -72,8 +75,14 @@ class LocalStorage:
             )
             return
 
-        with open(self._get_path(repo, module_name), "w") as f:
-            f.write(module_code)
+        temp = tempfile.NamedTemporaryFile(dir=self._path, delete=False)
+        try:
+            with temp:
+                temp.write(data)
+            os.replace(temp.name, path)
+        finally:
+            with contextlib.suppress(FileNotFoundError):
+                os.unlink(temp.name)
 
         logger.debug("Saved module %s from %s to local cache.", module_name, repo)
 
@@ -86,7 +95,7 @@ class LocalStorage:
         """
         path = self._get_path(repo, module_name)
         if os.path.isfile(path):
-            with open(path, "r") as f:
+            with open(path, encoding="utf-8") as f:
                 return f.read()
 
         return None
@@ -116,16 +125,16 @@ class RemoteStorage:
         :param url: URL to parse.
         :return: Tuple of (url, repo, module_name).
         """
-        domain_name = url.split("/")[2]
-
-        if domain_name == "raw.githubusercontent.com":
-            owner, repo, branch = url.split("/")[3:6]
-            module_name = url.split("/")[-1].split(".")[0]
-            repo = f"git+{owner}/{repo}:{branch}"
-        elif domain_name == "github.com":
-            owner, repo, _, branch = url.split("/")[3:7]
-            module_name = url.split("/")[-1].split(".")[0]
-            repo = f"git+{owner}/{repo}:{branch}"
+        parts = url.split("/")
+        domain = parts[2]
+        if domain in {"raw.githubusercontent.com", "github.com"}:
+            owner, name = parts[3:5]
+            source = parts[5:] if domain == "raw.githubusercontent.com" else parts[6:]
+            if source[:2] == ["refs", "heads"]:
+                source = source[2:]
+            # Include the full path so nested modules and different branches never collide.
+            repo = f"git+{owner}/{name}:" + "/".join(source[:-1])
+            module_name = os.path.splitext(source[-1])[0]
         else:
             repo, module_name = url.rsplit("/", maxsplit=1)
             repo = repo.strip("/")
@@ -146,7 +155,7 @@ class RemoteStorage:
                 "X-Hikka-Version": ".".join(map(str, __version__)),
                 "X-Hikka-User": str(self._client.tg_id),
             }
-            if commit_sha := utils.get_git_hash():
+            if commit_sha := await utils.run_sync(utils.get_git_hash):
                 headers["X-Hikka-Commit-SHA"] = commit_sha
 
             r = await utils.run_sync(
@@ -154,6 +163,7 @@ class RemoteStorage:
                 url,
                 auth=(tuple(auth.split(":", 1)) if auth else None),
                 headers=headers,
+                timeout=(5, 20),
             )
             r.raise_for_status()
         except Exception:
@@ -161,12 +171,19 @@ class RemoteStorage:
                 "Can't load module from remote storage. Trying local storage.",
                 exc_info=True,
             )
-            if module := self._local_storage.fetch(repo, module_name):
+            try:
+                module = await utils.run_sync(self._local_storage.fetch, repo, module_name)
+            except (OSError, UnicodeError):
+                logger.warning("Unable to read cached module", exc_info=True)
+                module = None
+            if module:
                 logger.debug("Module source loaded from local storage.")
                 return module
-
             raise
 
-        self._local_storage.save(repo, module_name, r.text)
-
-        return r.text
+        source = r.text
+        try:
+            await utils.run_sync(self._local_storage.save, repo, module_name, source)
+        except OSError:
+            logger.warning("Unable to cache module %s", module_name, exc_info=True)
+        return source

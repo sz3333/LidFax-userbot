@@ -81,129 +81,79 @@ class Events(InlineUnit):
                 await instance.e500()
                 return
 
-            for res in result:
-                mandatory = ["message", "photo", "gif", "video", "file"]
-                if all(item not in res for item in mandatory):
-                    logger.error(
-                        (
-                            "Got invalid type from inline handler. It must contain one"
-                            " of `%s`"
-                        ),
-                        mandatory,
-                    )
-                    await instance.e500()
-                    return
-
-                if "file" in res and "mime_type" not in res:
-                    logger.error(
-                        "Got invalid type from inline handler. It contains field"
-                        " `file`, so it must contain `mime_type` as well"
-                    )
+            try:
+                results = [self._build_inline_result(item, cmd) for item in result]
+            except (KeyError, TypeError, ValueError):
+                logger.exception("Invalid inline result from %s", cmd)
+                await instance.e500()
+                return
 
             try:
-                await inline_query.answer(
-                    [
-                        (
-                            InlineQueryResultArticle(
-                                id=utils.rand(20),
-                                title=self.sanitise_preview(res["title"]),
-                                description=self.sanitise_preview(res.get("description")),
-                                input_message_content=InputTextMessageContent(
-                                    message_text=self.sanitise_text(res["message"]),
-                                    parse_mode="HTML",
-                                    disable_web_page_preview=True,
-                                ),
-                                thumb_url=res.get("thumb"),
-                                thumb_width=128,
-                                thumb_height=128,
-                                reply_markup=self.generate_markup(
-                                    res.get("reply_markup")
-                                ),
-                            )
-                            if "message" in res
-                            else (
-                                InlineQueryResultPhoto(
-                                    id=utils.rand(20),
-                                    title=self.sanitise_preview(res.get("title")),
-                                    description=self.sanitise_preview(
-                                        res.get("description")
-                                    ),
-                                    caption=self.sanitise_text(res.get("caption")),
-                                    parse_mode="HTML",
-                                    thumb_url=res.get("thumb", res["photo"]),
-                                    photo_url=res["photo"],
-                                    reply_markup=self.generate_markup(
-                                        res.get("reply_markup")
-                                    ),
-                                )
-                                if "photo" in res
-                                else (
-                                    InlineQueryResultGif(
-                                        id=utils.rand(20),
-                                        title=self.sanitise_preview(res.get("title")),
-                                        caption=self.sanitise_text(res.get("caption")),
-                                        parse_mode="HTML",
-                                        thumb_url=res.get("thumb", res["gif"]),
-                                        gif_url=res["gif"],
-                                        reply_markup=self.generate_markup(
-                                            res.get("reply_markup")
-                                        ),
-                                    )
-                                    if "gif" in res
-                                    else (
-                                        InlineQueryResultVideo(
-                                            id=utils.rand(20),
-                                            title=self.sanitise_preview(res.get("title")),
-                                            description=self.sanitise_preview(
-                                                res.get("description")
-                                            ),
-                                            caption=self.sanitise_text(
-                                                res.get("caption")
-                                            ),
-                                            parse_mode="HTML",
-                                            thumb_url=res.get("thumb", res["video"]),
-                                            video_url=res["video"],
-                                            mime_type="video/mp4",
-                                            reply_markup=self.generate_markup(
-                                                res.get("reply_markup")
-                                            ),
-                                        )
-                                        if "video" in res
-                                        else InlineQueryResultDocument(
-                                            id=utils.rand(20),
-                                            title=self.sanitise_preview(res.get("title")),
-                                            description=self.sanitise_preview(
-                                                res.get("description")
-                                            ),
-                                            caption=self.sanitise_text(
-                                                res.get("caption")
-                                            ),
-                                            parse_mode="HTML",
-                                            thumb_url=res.get("thumb", res["file"]),
-                                            document_url=res["file"],
-                                            mime_type=res["mime_type"],
-                                            reply_markup=self.generate_markup(
-                                                res.get("reply_markup")
-                                            ),
-                                        )
-                                    )
-                                )
-                            )
-                        )
-                        for res in result
-                    ],
-                    cache_time=0,
-                )
+                await inline_query.answer(results, cache_time=0)
             except Exception:
                 logger.exception(
                     "Exception when answering inline query with result from %s",
                     cmd,
                 )
-                return
+            return
 
         await self._form_inline_handler(inline_query)
         await self._gallery_inline_handler(inline_query)
         await self._list_inline_handler(inline_query)
+
+    def _build_inline_result(self, item: dict, command: str):
+        if not isinstance(item, dict):
+            raise TypeError("Inline results must be dictionaries")
+
+        common = {
+            "id": utils.rand(20),
+            "title": self.sanitise_preview(item.get("title") or command),
+            "reply_markup": self.generate_markup(item.get("reply_markup")),
+        }
+        description = self.sanitise_preview(item.get("description"))
+        thumb = item.get("thumb")
+        if "message" in item:
+            return InlineQueryResultArticle(
+                **common,
+                description=description,
+                input_message_content=InputTextMessageContent(
+                    message_text=self.sanitise_text(item["message"]),
+                    parse_mode="HTML",
+                    disable_web_page_preview=True,
+                ),
+                thumbnail_url=thumb,
+                thumbnail_width=128,
+                thumbnail_height=128,
+            )
+
+        common.update(caption=self.sanitise_text(item.get("caption")), parse_mode="HTML")
+        if "photo" in item:
+            return InlineQueryResultPhoto(
+                **common,
+                description=description,
+                photo_url=item["photo"],
+                thumbnail_url=thumb or item["photo"],
+            )
+        preview = thumb or "https://img.icons8.com/fluency/344/loading.png"
+        if "gif" in item:
+            return InlineQueryResultGif(**common, gif_url=item["gif"], thumbnail_url=preview)
+        if "video" in item:
+            return InlineQueryResultVideo(
+                **common,
+                description=description,
+                video_url=item["video"],
+                mime_type="video/mp4",
+                thumbnail_url=preview,
+            )
+        if "file" in item:
+            return InlineQueryResultDocument(
+                **common,
+                description=description,
+                document_url=item["file"],
+                mime_type=item["mime_type"],
+                thumbnail_url=thumb,
+            )
+        raise ValueError("Missing inline message or media")
 
     async def _callback_query_handler(
         self,
@@ -442,7 +392,7 @@ class Events(InlineUnit):
                 continue
 
             try:
-                doc = inspect.getdoc(fun)
+                doc = inspect.getdoc(fun) or "No docs"
             except Exception:
                 doc = "🦥 No docs"
 
@@ -469,9 +419,9 @@ class Events(InlineUnit):
                             parse_mode="HTML",
                             disable_web_page_preview=True,
                         ),
-                        thumb_url=thumb,
-                        thumb_width=128,
-                        thumb_height=128,
+                        thumbnail_url=thumb,
+                        thumbnail_width=128,
+                        thumbnail_height=128,
                         reply_markup=self.generate_markup(
                             {
                                 "text": self.translator.getkey("inline.run_command"),
@@ -498,11 +448,11 @@ class Events(InlineUnit):
                             parse_mode="HTML",
                             disable_web_page_preview=True,
                         ),
-                        thumb_url=(
+                        thumbnail_url=(
                             "https://img.icons8.com/fluency/50/000000/info-squared.png"
                         ),
-                        thumb_width=128,
-                        thumb_height=128,
+                        thumbnail_width=128,
+                        thumbnail_height=128,
                     )
                 ],
                 cache_time=0,
@@ -526,11 +476,11 @@ class Events(InlineUnit):
                         parse_mode="HTML",
                         disable_web_page_preview=True,
                     ),
-                    thumb_url=(
+                    thumbnail_url=(
                         "https://img.icons8.com/fluency/50/000000/info-squared.png"
                     ),
-                    thumb_width=128,
-                    thumb_height=128,
+                    thumbnail_width=128,
+                    thumbnail_height=128,
                 )
             ]
             + [i[0] for i in _help],

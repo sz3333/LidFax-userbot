@@ -131,7 +131,11 @@ VALID_PIP_PACKAGES = re.compile(
     re.MULTILINE,
 )
 
-USER_INSTALL = "PIP_TARGET" not in os.environ and "VIRTUAL_ENV" not in os.environ
+USER_INSTALL = (
+    sys.prefix == sys.base_prefix
+    and "PIP_TARGET" not in os.environ
+    and "VIRTUAL_ENV" not in os.environ
+)
 
 native_import = builtins.__import__
 
@@ -165,8 +169,10 @@ class InfiniteLoop:
         self._stop_clause = stop_clause
         self.autostart = autostart
 
-    def _stop(self, *args, **kwargs):
-        self._wait_for_stop.set()
+    def _on_done(self, task):
+        if self._task is task:
+            self.status = False
+            self._task = None
 
     def stop(self, *args, **kwargs):
         with contextlib.suppress(AttributeError):
@@ -174,13 +180,13 @@ class InfiniteLoop:
                 self.module_instance.allmodules.client.tg_id
             )
 
-        if self._task:
+        if self._task and not self._task.done():
             logger.debug("Stopped loop for method %s", self.func)
-            self._wait_for_stop = asyncio.Event()
             self.status = False
-            self._task.add_done_callback(self._stop)
+            stopped = asyncio.Event()
+            self._task.add_done_callback(lambda _: stopped.set())
             self._task.cancel()
-            return asyncio.ensure_future(self._wait_for_stop.wait())
+            return asyncio.ensure_future(stopped.wait())
 
         logger.debug("Loop is not running")
         return asyncio.ensure_future(stop_placeholder())
@@ -191,9 +197,10 @@ class InfiniteLoop:
                 self.module_instance.allmodules.client.tg_id
             )
 
-        if not self._task:
+        if not self._task or self._task.done():
             logger.debug("Started loop for method %s", self.func)
             self._task = asyncio.ensure_future(self.actual_loop(*args, **kwargs))
+            self._task.add_done_callback(self._on_done)
         else:
             logger.debug("Attempted to start already running loop")
 
@@ -228,12 +235,11 @@ class InfiniteLoop:
             if not self._wait_before:
                 await asyncio.sleep(self.interval)
 
-        self._wait_for_stop.set()
-
         self.status = False
 
     def __del__(self):
-        self.stop()
+        if self._task and not self._task.done() and not self._task.get_loop().is_closed():
+            self._task.cancel()
 
 
 def loop(

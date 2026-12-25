@@ -5,14 +5,17 @@
 # You can redistribute it and/or modify it under the terms of the GNU AGPLv3
 # 🔑 https://www.gnu.org/licenses/agpl-3.0.html
 
-import asyncio
 import contextlib
+import logging
+from pathlib import Path
 
 import git
 
-from .. import loader, utils, version
+from .. import loader, utils
 from ..inline.types import InlineCall
 from ..types import Message
+
+logger = logging.getLogger(__name__)
 
 
 @loader.tds
@@ -31,41 +34,40 @@ class UpdateNotifier(loader.Module):
             )
         )
 
-    def get_changelog(self) -> str:
+    @staticmethod
+    def _check_update():
+        """Fetch once and pin both ends of the comparison for this notification."""
         try:
-            repo = git.Repo()
+            with git.Repo(Path(utils.get_base_dir()).parent) as repo:
+                tracking = repo.active_branch.tracking_branch()
+                if tracking is None:
+                    return None
+                repo.remote(tracking.remote_name).fetch(kill_after_timeout=30)
+                current = repo.head.commit.hexsha
+                latest = tracking.commit.hexsha
+                if current == latest:
+                    return None
+                changes = repo.git.log("--oneline", f"{current}..{latest}").splitlines()
+                if changes:
+                    return current, latest, changes
+        except (git.exc.GitError, OSError, ValueError, TypeError):
+            logger.debug("Unable to check for updates", exc_info=True)
+        return None
 
-            for remote in repo.remotes:
-                remote.fetch()
-
-            if not (
-                diff := repo.git.log([f"HEAD..origin/{version.branch}", "--oneline"])
-            ):
-                return False
-        except Exception:
-            return False
-
-        res = "\n".join(
-            f"<b>{commit.split()[0]}</b>:"
-            f" <i>{utils.escape_html(' '.join(commit.split()[1:]))}</i>"
-            for commit in diff.splitlines()[:10]
-        )
-
-        if diff.count("\n") >= 10:
-            res += self.strings("more").format(len(diff.splitlines()) - 10)
-
-        return res
-
-    def get_latest(self) -> str:
-        try:
-            return next(
-                git.Repo().iter_commits(f"origin/{version.branch}", max_count=1)
-            ).hexsha
-        except Exception:
-            return ""
+    def _format_changelog(self, changes):
+        lines = []
+        for change in changes[:10]:
+            commit, _, subject = change.partition(" ")
+            if len(subject) > 60:
+                subject = subject[:59] + "…"
+            lines.append(f"<b>{commit}</b>: <i>{utils.escape_html(subject)}</i>")
+        result = "\n".join(lines)
+        if len(changes) > 10:
+            result += self.strings("more").format(len(changes) - 10)
+        return result
 
     async def client_ready(self):
-        if not utils.get_git_hash():
+        if not await utils.run_sync(utils.get_git_hash):
             raise loader.SelfUnload("Git history unavailable")
 
         self._markup = lambda: self.inline.generate_markup(
@@ -77,40 +79,32 @@ class UpdateNotifier(loader.Module):
 
     @loader.loop(interval=60, autostart=True)
     async def poller(self):
-        if self.config["disable_notifications"] or not self.get_changelog():
+        if self.config["disable_notifications"]:
             return
 
-        self._pending = self.get_latest()
-
-        if (
-            self.get("ignore_permanent", False)
-            and self.get("ignore_permanent") == self._pending
-        ):
-            await asyncio.sleep(60)
+        update = await utils.run_sync(self._check_update)
+        if not update:
             return
 
-        if self._pending not in {utils.get_git_hash(), self._notified}:
-            m = await self.inline.bot.send_animation(
-                self.tg_id,
-                "https://t.me/hikari_assets/71",
-                caption=self.strings("update_required").format(
-                    utils.get_git_hash()[:6],
-                    '<a href="https://github.com/sz3333/LidFax-userbot/compare/{}...{}">{}</a>'.format(
-                        utils.get_git_hash()[:12],
-                        self.get_latest()[:12],
-                        self.get_latest()[:6],
-                    ),
-                    self.get_changelog(),
-                ),
-                reply_markup=self._markup(),
-            )
+        current, latest, changes = update
+        if latest in (self.get("ignore_permanent"), self._notified):
+            return
 
-            self._notified = self._pending
-            self.set("ignore_permanent", False)
-
-            await self._delete_all_upd_messages()
-
-            self.set("upd_msg", m.message_id)
+        link = f"https://github.com/sz3333/LidFax-userbot/compare/{current}...{latest}"
+        message = await self.inline.bot.send_animation(
+            self.tg_id,
+            "https://t.me/hikari_assets/71",
+            caption=self.strings("update_required").format(
+                current[:6],
+                f'<a href="{link}">{latest[:6]}</a>',
+                self._format_changelog(changes),
+            ),
+            reply_markup=self._markup(),
+        )
+        self._notified = latest
+        await self._delete_all_upd_messages()
+        self.set("upd_msg", message.message_id)
+        self.set("notified_commit", latest)
 
     async def _delete_all_upd_messages(self):
         for client in self.allclients:
@@ -127,7 +121,14 @@ class UpdateNotifier(loader.Module):
             return
 
         if call.data == "heroku/ignore_upd":
-            self.set("ignore_permanent", self.get_latest())
+            latest = self._notified or self.get("notified_commit")
+            if not latest:
+                update = await utils.run_sync(self._check_update)
+                if not update:
+                    await call.answer()
+                    return
+                latest = update[1]
+            self.set("ignore_permanent", latest)
             await call.answer(self.strings("latest_disabled"))
             return
 
@@ -141,9 +142,9 @@ class UpdateNotifier(loader.Module):
     @loader.command()
     async def changelog(self, message: Message):
         """Shows the changelog of the last major update"""
-        with open('CHANGELOG.md', mode='r', encoding='utf-8') as f:
-            changelog = f.read().split('##')[1].strip()
-        if (await self._client.get_me()).premium:
-            changelog.replace('🌑 LidFax', '<emoji document_id=5192765204898783881>🌘</emoji><emoji document_id=5195311729663286630>🌘</emoji><emoji document_id=5195045669324201904>🌘</emoji>')
+        path = Path(utils.get_base_dir()).parent / "CHANGELOG.md"
+        content = path.read_text(encoding="utf-8")
+        sections = content.split("\n## ", 2)
+        changelog = utils.escape_html(sections[1 if len(sections) > 1 else 0].strip())
 
         await utils.answer(message, self.strings('changelog').format(changelog))

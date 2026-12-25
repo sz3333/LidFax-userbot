@@ -960,6 +960,9 @@ def get_named_platform() -> str:
     if main.IS_CODESPACES:
         return "🐈‍⬛ Codespaces"
 
+    if os.name == "nt":
+        return "💻 Windows"
+
     return f"✌️ lavHost {os.environ['LAVHOST']}" if main.IS_LAVHOST else "💎 VDS"
 
 
@@ -1356,7 +1359,8 @@ def get_git_hash() -> typing.Union[str, bool]:
     :return: Git commit hash
     """
     try:
-        return git.Repo().head.commit.hexsha
+        with git.Repo(os.path.dirname(get_base_dir())) as repo:
+            return repo.head.commit.hexsha
     except Exception:
         return False
 
@@ -1624,26 +1628,36 @@ def get_ram_usage() -> float:
         current_process = psutil.Process(os.getpid())
         mem = current_process.memory_info()[0] / 2.0**20
         for child in current_process.children(recursive=True):
-            mem += child.memory_info()[0] / 2.0**20
+            with contextlib.suppress(psutil.Error):
+                mem += child.memory_info()[0] / 2.0**20
 
         return round(mem, 1)
     except Exception:
         return 0
 
 
-def get_cpu_usage() -> float:
-    """Returns current process tree CPU usage in %"""
+def get_cpu_usage(interval: float = 0.1) -> float:
+    """Sample CPU use for the bot and its children. Run in a worker thread."""
     try:
         import psutil
-
-        current_process = psutil.Process(os.getpid())
-        cpu = current_process.cpu_percent()
-        for child in current_process.children(recursive=True):
-            cpu += child.cpu_percent()
-
-        return round(cpu, 1)
-    except Exception:
+    except ImportError:
         return 0
+
+    current = psutil.Process()
+    processes = [current]
+    with contextlib.suppress(psutil.Error):
+        processes.extend(current.children(recursive=True))
+
+    # cpu_percent() needs two samples on the same Process object.
+    for process in processes:
+        with contextlib.suppress(psutil.Error):
+            process.cpu_percent()
+    time.sleep(interval)
+    cpu = 0.0
+    for process in processes:
+        with contextlib.suppress(psutil.Error):
+            cpu += process.cpu_percent()
+    return round(cpu, 1)
 
 
 init_ts = time.perf_counter()

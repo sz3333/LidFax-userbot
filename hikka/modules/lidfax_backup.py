@@ -91,59 +91,46 @@ class LidFaxBackupMod(loader.Module):
             reply_markup=reply_markup,
         )
 
-    async def _set_backup_period(self, call: BotInlineCall, value: int):
-        if not value:
+    def _save_period(self, hours: int) -> str:
+        if not hours:
             self.set("period", "disabled")
-            await call.answer(self.strings("never"), show_alert=True)
-            await call.delete()
-            return
+            return self.strings("never")
 
-        self.set("period", value * 60 * 60)
         self.set("last_backup", round(time.time()))
+        self.set("period", hours * 3600)
+        return self.strings("saved")
 
-        await call.answer(self.strings("saved"), show_alert=True)
+    async def _set_backup_period(self, call: BotInlineCall, value: int):
+        await call.answer(self._save_period(value), show_alert=True)
         await call.delete()
 
     @loader.command()
     async def set_backup_period(self, message: Message):
-        """[time] | set your backup bd period"""
-        if (
-            not (args := utils.get_args_raw(message))
-            or not args.isdigit()
-            or int(args) not in range(200)
-        ):
+        """[hours] | set the database backup period, or 0 to disable"""
+        args = utils.get_args_raw(message).strip()
+        digits = args.lstrip("0") or "0"
+        if not args.isdecimal() or len(digits) > 3 or int(digits) >= 200:
             await utils.answer(message, self.strings("invalid_args"))
             return
 
-        if not int(args):
-            self.set("period", "disabled")
-            await utils.answer(message, f"<b>{self.strings('never')}</b>")
-            return
-
-        period = int(args) * 60 * 60
-        self.set("period", period)
-        self.set("last_backup", round(time.time()))
-        await utils.answer(message, f"<b>{self.strings('saved')}</b>")
+        hours = int(digits)
+        await utils.answer(message, f"<b>{self._save_period(hours)}</b>")
 
     @loader.loop(interval=1, autostart=True)
     async def handler(self):
+        # Check the current schedule on every tick so changes take effect immediately.
+        period = self.get("period")
+        if not period or period == "disabled":
+            return
+
+        last_backup = self.get("last_backup")
+        if not last_backup:
+            self.set("last_backup", round(time.time()))
+            return
+        if time.time() < last_backup + period:
+            return
+
         try:
-            if self.get("period") == "disabled":
-                raise loader.StopLoop
-
-            if not self.get("period"):
-                await asyncio.sleep(3)
-                return
-
-            if not self.get("last_backup"):
-                self.set("last_backup", round(time.time()))
-                await asyncio.sleep(self.get("period"))
-                return
-
-            await asyncio.sleep(
-                self.get("last_backup") + self.get("period") - time.time()
-            )
-
             backup = io.BytesIO(json.dumps(self._db).encode())
             backup.name = f"lidf1x-db-backup-{datetime.datetime.now():%d-%m-%Y-%H-%M}.json"
 
@@ -162,8 +149,6 @@ class LidFaxBackupMod(loader.Module):
 
             self.set("last_backup", round(time.time()))
 
-        except loader.StopLoop:
-            raise
         except Exception:
             logger.exception("LidFaxBackup failed")
             await asyncio.sleep(60)

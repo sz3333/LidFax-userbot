@@ -179,7 +179,7 @@ class Utils(InlineUnit):
                         line += [
                             InlineKeyboardButton(
                                 text=button["text"],
-                                web_app=WebAppInfo(url=button["data"]),
+                                web_app=WebAppInfo(url=button["web_app"]),
                             )
                         ]
                     elif "switch_inline_query_current_chat" in button:
@@ -400,7 +400,7 @@ class Utils(InlineUnit):
 
         try:
             path = urlparse(photo).path
-            ext = os.path.splitext(path)[1]
+            ext = os.path.splitext(path)[1].lower()
         except Exception:
             ext = None
 
@@ -724,33 +724,16 @@ class Utils(InlineUnit):
 
         buttons = self._normalize_markup(buttons)
 
-        if not all(all(isinstance(button, dict) for button in row) for row in buttons):
-            logger.error(
-                "Reply markup ommited because passed invalid type for one of the"
-                " buttons"
-            )
-            return None
-
-        if not all(
-            all(
-                "url" in button
-                or "callback" in button
-                or "input" in button
-                or "data" in button
-                or "action" in button
+        supported = {
+            "url", "callback", "input", "data", "action", "web_app",
+            "switch_inline_query", "switch_inline_query_current_chat",
+        }
+        for row in buttons:
+            if not isinstance(row, (list, tuple)) or not all(
+                isinstance(button, dict) and "text" in button and supported.intersection(button)
                 for button in row
-            )
-            for row in buttons
-        ):
-            logger.error(
-                "Invalid button specified. "
-                "Button must contain one of the following fields:\n"
-                "  - `url`\n"
-                "  - `callback`\n"
-                "  - `input`\n"
-                "  - `data`\n"
-                "  - `action`"
-            )
-            return None
+            ):
+                logger.error("Invalid inline button or keyboard row")
+                return None
 
         return buttons

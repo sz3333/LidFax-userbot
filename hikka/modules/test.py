@@ -318,7 +318,7 @@ class TestMod(loader.Module):
         logs = BytesIO(logs.encode("utf-16"))
         logs.name = "lidf1x-logs.txt"
 
-        ghash = utils.get_git_hash()
+        ghash = await utils.run_sync(utils.get_git_hash)
 
         other = (
             *main.__version__,

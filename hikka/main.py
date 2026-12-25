@@ -804,12 +804,14 @@ class Hikka:
         try:
             import git
 
-            build = utils.get_git_hash()
+            build = await utils.run_sync(utils.get_git_hash)
             if not build:
                 logging.info("LidFax started from a source archive")
                 return
-            repo = git.Repo()
-            diff = repo.git.log([f"HEAD..origin/{version.branch}", "--oneline"])
+            with git.Repo(os.path.dirname(utils.get_base_dir())) as repo:
+                diff = await utils.run_sync(
+                    repo.git.log, "-1", f"HEAD..origin/{version.branch}", "--oneline"
+                )
             upd = "Update required" if diff else "Up-to-date"
 
             logo = (

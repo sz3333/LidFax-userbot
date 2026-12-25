@@ -4,15 +4,21 @@
 # You can redistribute it and/or modify it under the terms of the GNU AGPLv3
 # 🔑 https://www.gnu.org/licenses/agpl-3.0.html
 
+import getpass
+import logging
+import os
+import platform as lib_platform
+from urllib.parse import urlparse
+
 import git
 from lidfaxtl.tl.types import Message
 from lidfaxtl.utils import get_display_name
-import requests
-import os
+
 from .. import loader, utils, version
 from ..inline.types import InlineQuery
-import platform as lib_platform
-import getpass
+
+logger = logging.getLogger(__name__)
+
 
 @loader.tds
 class LidFaxInfoMod(loader.Module):
@@ -48,8 +54,8 @@ class LidFaxInfoMod(loader.Module):
 
     def _render_info(self, inline: bool) -> str:
         try:
-            repo = git.Repo(search_parent_directories=True)
-            diff = repo.git.log([f"HEAD..origin/{version.branch}", "--oneline"])
+            with git.Repo(os.path.dirname(utils.get_base_dir())) as repo:
+                diff = repo.git.log("-1", f"HEAD..origin/{version.branch}", "--oneline")
             upd = (
                 self.strings("update_required") if diff else self.strings("up-to-date")
             )
@@ -89,125 +95,89 @@ class LidFaxInfoMod(loader.Module):
             ("🐧", "<emoji document_id=5361541227604878624>🐧</emoji>")
         ]:
             platform = platform.replace(emoji, icon)
-        return (
-            (
-                "<b>☃️ LidFax</b>\n"
-                if self.config["show_lidfax"]
-                else ""
-            )
-            + self.config["custom_message"].format(
-                me=me,
-                version=_version,
-                build=build,
-                prefix=prefix,
-                platform=platform,
-                upd=upd,
-                uptime=utils.formatted_uptime(),
-                cpu_usage=utils.get_cpu_usage(),
-                ram_usage=f"{utils.get_ram_usage()} MB",
-                branch=version.branch,
-                hostname=lib_platform.node(),
-                user=getpass.getuser(),
-            )
-            if self.config["custom_message"]
-            else (
-                f'<b>{{}}</b>\n\n<b>{{}} {self.strings("owner")}:</b> {me}\n\n<b>{{}}'
-                f' {self.strings("version")}:</b> {_version} {build}\n<b>{{}}'
-                f' {self.strings("branch")}:'
-                f"</b> <code>{version.branch}</code>\n{upd}\n\n<b>{{}}"
-                f' {self.strings("prefix")}:</b> {prefix}\n<b>{{}}'
-                f' {self.strings("uptime")}:'
-                f"</b> {utils.formatted_uptime()}\n\n<b>{{}}"
-                f' {self.strings("cpu_usage")}:'
-                f"</b> <i>~{utils.get_cpu_usage()} %</i>\n<b>{{}}"
-                f' {self.strings("ram_usage")}:'
-                f"</b> <i>~{utils.get_ram_usage()} MB</i>\n<b>{{}}</b>"
-            ).format(
-                *map(
-                    lambda x: utils.remove_html(x) if inline else x,
-                    (
-                        (
-                            utils.get_platform_emoji()
-                            if utils.can_use_custom_emojis(self._client) and self.config["show_lidfax"]
-                            else ""
-                        ),
-                        "<emoji document_id=5373141891321699086>😎</emoji>",
-                        "<emoji document_id=5469741319330996757>💫</emoji>",
-                        "<emoji document_id=5449918202718985124>🌳</emoji>",
-                        "<emoji document_id=5438500423004599348>⌨️</emoji>",
-                        "<emoji document_id=5451646226975955576>⌛️</emoji>",
-                        "<emoji document_id=5438539112070002676>⚡️</emoji>",
-                        "<emoji document_id=5424776340341547963>💼</emoji>",
-                        platform,
-                    ),
-                )
-            )
-        )
+        values = {
+            "me": me,
+            "version": _version,
+            "build": build,
+            "prefix": prefix,
+            "platform": platform,
+            "upd": upd,
+            "uptime": utils.formatted_uptime(),
+            "cpu_usage": utils.get_cpu_usage(),
+            "ram_usage": f"{utils.get_ram_usage()} MB",
+            "branch": utils.escape_html(version.branch),
+            "hostname": utils.escape_html(lib_platform.node()),
+            "user": utils.escape_html(getpass.getuser()),
+        }
+        custom = self.config["custom_message"]
+        if custom:
+            header = "<b>☃️ LidFax</b>\n" if self.config["show_lidfax"] else ""
+            try:
+                return header + custom.format(**values)
+            except (KeyError, IndexError, ValueError, AttributeError, TypeError):
+                # A malformed saved template should still be readable and editable.
+                return header + custom
 
-    async def upload_pp_to_oxo(self, photo):
-        save_path = "profile_photo.jpg"
-        await self._client.download_media(photo, file=save_path)
+        def icon(document_id, emoji):
+            if inline:
+                return emoji
+            return f"<emoji document_id={document_id}>{emoji}</emoji>"
 
-        try:
-            with open(save_path, 'rb') as file:
-                oxo = await utils.run_sync(
-                    requests.post,
-                    "https://0x0.st",
-                    files={"file": file},
-                    data={"secret": True},
-                )
-
-            if oxo.status_code == 200:
-                return oxo.text.strip()
+        lines = []
+        if self.config["show_lidfax"]:
+            if utils.can_use_custom_emojis(self._client):
+                logo = utils.get_platform_emoji()
+                lines.extend([utils.remove_html(logo) if inline else logo, ""])
             else:
-                return "https://x0.at/wGb3.mp4"
+                lines.extend(["<b>☃️ LidFax</b>", ""])
 
-        except Exception:
-            return "https://x0.at/wGb3.mp4"
+        lines.extend([
+            f'<b>{icon(5373141891321699086, "😎")} {self.strings("owner")}:</b> {me}',
+            "",
+            f'<b>{icon(5469741319330996757, "💫")} {self.strings("version")}:</b> {_version} {build}',
+            f'<b>{icon(5449918202718985124, "🌳")} {self.strings("branch")}:</b> <code>{values["branch"]}</code>',
+            upd,
+            "",
+            f'<b>{icon(5438500423004599348, "⌨️")} {self.strings("prefix")}:</b> {prefix}',
+            f'<b>{icon(5451646226975955576, "⌛️")} {self.strings("uptime")}:</b> {values["uptime"]}',
+            "",
+            f'<b>{icon(5438539112070002676, "⚡️")} {self.strings("cpu_usage")}:</b> <i>~{values["cpu_usage"]} %</i>',
+            f'<b>{icon(5424776340341547963, "💼")} {self.strings("ram_usage")}:</b> <i>~{values["ram_usage"]}</i>',
+            f"<b>{utils.remove_html(platform) if inline else platform}</b>",
+        ])
+        return "\n".join(lines)
 
-        finally:
-            if os.path.exists(save_path):
-                os.remove(save_path)
-
-    async def get_pp_for_banner(self):
-        photos = await self._client.get_profile_photos('me')
-        if photos:
-            return await self.upload_pp_to_oxo(photos[0])
-        return "https://x0.at/wGb3.mp4"
-
+    @loader.inline_handler()
     async def info(self, _: InlineQuery) -> dict:
         """Send userbot info"""
-
-        return {
+        text = await utils.run_sync(self._render_info, True)
+        result = {
             "title": self.strings("send_info"),
             "description": self.strings("description"),
-            **(
-                {"photo": self.config["banner_url"], "caption": self._render_info(True)}
-                if self.config["banner_url"]
-                else {"message": self._render_info(True)}
-            ),
-            "thumb": (
-                "https://github.com/hikariatama/Hikka/raw/master/assets/hikka_pfp.png"
-            ),
-            "reply_markup": self._get_mark(),
+            "thumb": "https://github.com/hikariatama/Hikka/raw/master/assets/hikka_pfp.png",
         }
+        banner = self.config["banner_url"]
+        if not banner:
+            return {**result, "message": text}
+        extension = os.path.splitext(urlparse(banner).path)[1].lower()
+        kind = {".mp4": "video", ".gif": "gif"}.get(extension, "photo")
+        return {**result, kind: banner, "caption": text}
 
     @loader.command()
     async def infocmd(self, message: Message):
-        if self.config.get('pp_to_banner', True):
-            print(self.config['banner_url'])
+        banner = self.config["banner_url"]
+        if self.config["pp_to_banner"]:
             try:
-                new_banner_url = await self.get_pp_for_banner()
-                if new_banner_url:
-                    self.config['banner_url'] = new_banner_url
-                    await self._db.set("Config", "banner_url", new_banner_url)
+                photos = await self._client.get_profile_photos("me", limit=1)
+                if photos:
+                    banner = photos[0]
             except Exception:
-                pass
-        await utils.answer_file(
-            message,
-            self.config["banner_url"],
-            self._render_info(False),
-        )
+                logger.warning("Unable to get profile banner", exc_info=True)
+
+        text = await utils.run_sync(self._render_info, False)
+        if banner:
+            return await utils.answer_file(message, banner, text)
+        return await utils.answer(message, text)
 
     @loader.command()
     async def lidfaxinfo(self, message: Message):

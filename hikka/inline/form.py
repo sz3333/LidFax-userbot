@@ -82,7 +82,7 @@ class Form(InlineUnit):
         if photo:
             try:
                 path = urlparse(photo).path
-                ext = os.path.splitext(path)[1]
+                ext = os.path.splitext(path)[1].lower()
                 if ext in {".gif", ".mp4"}:
                     gif = copy.copy(photo)
                     photo = None
@@ -111,7 +111,6 @@ class Form(InlineUnit):
             **({"photo": photo} if photo else {}),
             **({"video": video} if video else {}),
             **({"gif": gif} if gif else {}),
-            **({"gif_thumb": gif} if gif else {}),
             **({"file": file} if file else {}),
             **({"mime_type": mime_type} if mime_type else {}),
             **({"audio": audio} if audio else {}),
@@ -249,7 +248,7 @@ class Form(InlineUnit):
                             caption=form.get("text"),
                             parse_mode="HTML",
                             document_url=form["file"],
-                            mime_type=form.get("mime_type", "application/zip"),
+                            mime_type=form.get("mime_type") or "application/zip",
                             reply_markup=self.generate_markup(form["uid"])
                             if hasattr(self, "generate_markup")
                             else None,

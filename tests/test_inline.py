@@ -66,6 +66,26 @@ class InlineTests(unittest.IsolatedAsyncioTestCase):
         self.manager.translator.getkey.side_effect = lambda key: key
         self.manager._find_caller_sec_map = lambda: None
 
+    def test_media_results_pass_aiogram3_thumbnail_fields(self):
+        for kind in ("Photo", "Gif", "Video", "Article", "Document"):
+            key = {"Article": "message", "Document": "file"}.get(kind, kind.lower())
+            item = {key: "content", "thumb": "preview", "mime_type": "application/zip"}
+            self.manager._build_inline_result(item, "info")
+            model = getattr(stubs["aiogram.types"], "InlineQueryResult" + kind)
+            fields = model.call_args.kwargs
+            self.assertEqual(fields["thumbnail_url"], "preview")
+            self.assertEqual(fields["title"], "info")
+            self.assertNotIn("thumb_url", fields)
+
+    def test_switch_and_web_app_buttons_survive_validation(self):
+        rows = [[{"text": "Search", "switch_inline_query_current_chat": ""}],
+                [{"text": "Open", "web_app": "https://example.org"}]]
+        self.assertEqual(self.manager._validate_markup(rows), rows)
+        markup = self.manager.generate_markup(rows)
+        self.assertEqual(markup.inline_keyboard[0][0].switch_inline_query_current_chat, "")
+        stubs["aiogram.types"].WebAppInfo.assert_called_with(url="https://example.org")
+        self.assertEqual(len(markup.inline_keyboard), 2)
+
     async def test_forbidden_send_does_not_wait_for_feedback(self):
         result = SimpleNamespace(click=AsyncMock(side_effect=Forbidden()))
         self.client.inline_query.return_value = [result]

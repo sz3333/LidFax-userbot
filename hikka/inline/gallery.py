@@ -454,7 +454,7 @@ class Gallery(InlineUnit):
         media = self._get_next_photo(unit_id)
         try:
             path = urlparse(media).path
-            ext = os.path.splitext(path)[1]
+            ext = os.path.splitext(path)[1].lower()
         except Exception:
             ext = None
 
@@ -678,7 +678,7 @@ class Gallery(InlineUnit):
                 try:
                     try:
                         path = urlparse(unit["photo_url"]).path
-                        ext = os.path.splitext(path)[1]
+                        ext = os.path.splitext(path)[1].lower()
                     except Exception:
                         ext = None
 

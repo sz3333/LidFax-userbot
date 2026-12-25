@@ -244,12 +244,11 @@ class InlineQuery(AiogramInlineQuery):
             location=getattr(inline_query, 'location', None),
         )
 
-        self.inline_query = inline_query
-        self.args = (
-            self.inline_query.query.split(maxsplit=1)[1]
-            if len(self.inline_query.query.split()) > 1
-            else ""
-        )
+        # aiogram 3 freezes Telegram models. Keep the source bot for answer().
+        self.as_(inline_query.bot)
+        parts = inline_query.query.split(maxsplit=1)
+        object.__setattr__(self, "inline_query", inline_query)
+        object.__setattr__(self, "args", parts[1] if len(parts) > 1 else "")
 
     @staticmethod
     def _get_res(title: str, description: str, thumb_url: str) -> list:
@@ -262,9 +261,9 @@ class InlineQuery(AiogramInlineQuery):
                     message_text="😶‍🌫️ <i>There is nothing here...</i>",
                     parse_mode="HTML",
                 ),
-                thumb_url=thumb_url,
-                thumb_width=128,
-                thumb_height=128,
+                thumbnail_url=thumb_url,
+                thumbnail_width=128,
+                thumbnail_height=128,
             )
         ]
 

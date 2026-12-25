@@ -95,7 +95,7 @@ class CoreMod(loader.Module):
                     else "☃️ <b>LidFax userbot</b>"
                 ),
                 *version.__version__,
-                utils.get_commit_url(),
+                await utils.run_sync(utils.get_commit_url),
                 f"LidFax-TL 0.9.5",
             )
             + (
