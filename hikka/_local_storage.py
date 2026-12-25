@@ -141,16 +141,19 @@ class RemoteStorage:
         """
         url, repo, module_name = self._parse_url(url)
         try:
+            headers = {
+                "User-Agent": "LidFax Userbot",
+                "X-Hikka-Version": ".".join(map(str, __version__)),
+                "X-Hikka-User": str(self._client.tg_id),
+            }
+            if commit_sha := utils.get_git_hash():
+                headers["X-Hikka-Commit-SHA"] = commit_sha
+
             r = await utils.run_sync(
                 requests.get,
                 url,
                 auth=(tuple(auth.split(":", 1)) if auth else None),
-                headers={
-                    "User-Agent": "LidFax Userbot",
-                    "X-Hikka-Version": ".".join(map(str, __version__)),
-                    "X-Hikka-Commit-SHA": utils.get_git_hash(),
-                    "X-Hikka-User": str(self._client.tg_id),
-                },
+                headers=headers,
             )
             r.raise_for_status()
         except Exception:
