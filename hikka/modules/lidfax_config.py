@@ -827,7 +827,7 @@ class LidFaxConfigMod(loader.Module):
 
     async def inline__configure(
         self,
-        call: InlineCall,
+        call: typing.Union[Message, InlineCall],
         mod: str,
         obj_type: typing.Union[bool, str] = False,
     ):
@@ -841,7 +841,8 @@ class LidFaxConfigMod(loader.Module):
             for param in self.lookup(mod).config
         ]
 
-        return await call.edit(
+        return await utils.answer(
+            call,
             self.strings(
                 "configuring_mod" if isinstance(obj_type, bool) else "configuring_lib"
             ).format(
@@ -972,21 +973,14 @@ class LidFaxConfigMod(loader.Module):
         args = utils.get_args_raw(message)
         mod = self.lookup(args)
         if mod and hasattr(mod, "config"):
-            form = await self.inline.form("☃️", message, silent=True)
-            if not form:
-                return
-
             if isinstance(mod, loader.Library):
                 type_ = "library"
             else:
                 type_ = mod.__origin__.startswith("<core")
 
-            opened = await self.inline__configure(form, args, obj_type=type_)
+            await self.inline__configure(message, args, obj_type=type_)
         else:
-            opened = await self.inline__choose_category(message)
-
-        if opened and message.out:
-            await message.delete()
+            await self.inline__choose_category(message)
 
     @loader.command(alias="fcfg")
     async def fconfig(self, message: Message):

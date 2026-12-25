@@ -279,6 +279,13 @@ class InlineManager(
             )
             unit["chat"] = utils.get_chat_id(sent)
             unit["message_id"] = sent.id
+            # The menu is already visible, even if feedback takes several seconds.
+            if isinstance(message, Message) and message.out:
+                try:
+                    await message.delete()
+                except Exception:
+                    logger.warning("Could not delete inline command", exc_info=True)
+
             # Feedback may arrive before click() returns or may be disabled entirely.
             if not getattr(sent, "inline_message_id", None):
                 with contextlib.suppress(asyncio.TimeoutError):

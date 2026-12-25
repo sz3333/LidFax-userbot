@@ -291,9 +291,6 @@ class Gallery(InlineUnit):
 
             return await self.gallery(**kwargs)
 
-        if isinstance(message, Message) and message.out:
-            await message.delete()
-
         if status_message and not message.out:
             await status_message.delete()
 

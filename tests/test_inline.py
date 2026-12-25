@@ -79,6 +79,44 @@ class InlineTests(unittest.IsolatedAsyncioTestCase):
             self.assertFalse(self.manager._error_events)
             self.assertFalse(self.manager._custom_map)
 
+    async def test_only_delete_outgoing_commands_after_success(self):
+        message = Message()
+        message.reply_to_msg_id = 42
+        message.delete = AsyncMock()
+        sent = SimpleNamespace(id=7, inline_message_id="sent")
+        click = AsyncMock(return_value=sent)
+        self.client.inline_query.return_value = [SimpleNamespace(click=click)]
+        for send, args in (
+            (self.manager.form, ("text", message)),
+            (self.manager.list, (message, ["text"])),
+            (self.manager.gallery, (message, ["photo"])),
+        ):
+            for outgoing in (False, True):
+                with self.subTest(send=send.__name__, outgoing=outgoing):
+                    message.out = outgoing
+                    message.delete.reset_mock()
+                    self.assertTrue(await send(*args, silent=True))
+                    click.assert_awaited_with(123, reply_to=42)
+                    self.assertEqual(message.delete.await_count, int(outgoing))
+
+        message.delete.reset_mock()
+        click.side_effect = Forbidden()
+        self.assertFalse(await self.manager.form("text", message))
+        message.delete.assert_not_awaited()
+
+    async def test_deletion_error_preserves_sent_menu(self):
+        message = Message()
+        message.out = True
+        message.reply_to_msg_id = None
+        message.delete = AsyncMock(side_effect=Forbidden())
+        sent = SimpleNamespace(id=7, inline_message_id="sent")
+        click = AsyncMock(return_value=sent)
+        self.client.inline_query.return_value = [SimpleNamespace(click=click)]
+        with self.assertLogs("hikka.inline.core", level="WARNING"):
+            menu = await self.manager.form("text", message)
+        self.assertIn(menu.unit_id, self.manager._units)
+        click.assert_awaited_once()
+
     async def test_feedback_id_survives_click(self):
         async def query(bot, uid):
             await self.manager._chosen_inline_handler(

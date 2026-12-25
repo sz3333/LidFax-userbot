@@ -232,9 +232,6 @@ class List(InlineUnit):
 
             return False
 
-        if isinstance(message, Message) and message.out:
-            await message.delete()
-
         if status_message and not message.out:
             await status_message.delete()
 
