@@ -193,29 +193,24 @@ class InlineTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(unit["current_index"], 0)
         self.manager.bot.edit_message_media.assert_awaited_once()
 
-    async def test_gallery_replaces_first_photo_after_curl_error(self):
-        sent = SimpleNamespace(id=1, inline_message_id="sent")
-        click = AsyncMock(side_effect=[CurlFailed(), sent])
-        self.client.inline_query.return_value = [SimpleNamespace(click=click)]
-        source = AsyncMock(side_effect=["bad", "good", []])
-        with patch.object(utils, "rand", side_effect=["first", "second"]):
-            self.assertTrue(await self.manager.gallery(123, source))
-            await asyncio.sleep(0)
-        self.assertEqual(click.await_count, 2)
-        self.assertEqual(list(self.manager._units), ["second"])
-        unit = self.manager._units["second"]
-        self.assertEqual(unit["photo_url"], "good")
-        self.assertEqual(unit["photos"], ["good"])
-        self.assertFalse(self.manager._error_events)
-
-    async def test_gallery_start_stops_after_three_rejected_urls(self):
+    async def test_gallery_start_does_not_retry_rejected_photo(self):
         click = AsyncMock(side_effect=CurlFailed())
         self.client.inline_query.return_value = [SimpleNamespace(click=click)]
-        self.assertFalse(await self.manager.gallery(123, lambda: "bad"))
-        self.assertEqual(click.await_count, 3)
+        source = AsyncMock(return_value="bad")
+        self.assertFalse(await self.manager.gallery(123, source))
+        source.assert_awaited_once()
+        click.assert_awaited_once()
         self.assertFalse(self.manager._units)
         self.assertFalse(self.manager._error_events)
         self.client.send_message.assert_awaited_once_with(123, "inline.invoke_failed")
+
+    async def test_gallery_start_does_not_retry_other_errors(self):
+        click = AsyncMock(side_effect=BadRequest("unexpected error"))
+        self.client.inline_query.return_value = [SimpleNamespace(click=click)]
+        with self.assertLogs("hikka.inline.gallery", level="ERROR"):
+            self.assertFalse(await self.manager.gallery(123, ["first", "second"]))
+        click.assert_awaited_once()
+        self.assertFalse(self.manager._units)
 
     async def test_gallery_wrong_page_content_uses_buffered_photo(self):
         unit = {"current_index": 0, "photos": ["first", "bad", "good"],

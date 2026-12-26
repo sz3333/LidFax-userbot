@@ -80,7 +80,6 @@ class Gallery(InlineUnit):
         preload: typing.Union[bool, int] = False,
         gif: bool = False,
         silent: bool = False,
-        _reattempt: bool = False,
     ) -> typing.Union[bool, InlineMessage]:
         """
         Send inline gallery to chat
@@ -271,59 +270,35 @@ class Gallery(InlineUnit):
             else:
                 await self._client.send_message(message, msg)
 
-        # _invoke_unit discards failed units. A replacement needs a fresh
-        # query ID, callback state and feedback event.
-        dynamic = not isinstance(next_handler, ListGalleryHelper)
-        photos = [photo_url] if isinstance(photo_url, str) else list(photo_url)
-        for attempt in range(_MEDIA_ATTEMPTS):
-            unit_id = utils.rand(16)
-            self._units[unit_id] = {
-                **template,
-                "uid": unit_id,
-                "photos": photos,
-                "photo_url": photos[0],
-                "future": asyncio.Event(),
-            }
-            try:
-                sent = await self._invoke_unit(unit_id, message)
-                break
-            except ChatSendInlineForbiddenError:
-                await answer(self.translator.getkey("inline.inline403"))
+        unit_id = utils.rand(16)
+        self._units[unit_id] = {
+            **template,
+            "uid": unit_id,
+            "photos": [photo_url] if isinstance(photo_url, str) else list(photo_url),
+            "photo_url": photo_url if isinstance(photo_url, str) else photo_url[0],
+            "future": asyncio.Event(),
+        }
+        try:
+            sent = await self._invoke_unit(unit_id, message)
+        except ChatSendInlineForbiddenError:
+            await answer(self.translator.getkey("inline.inline403"))
+            return False
+        except Exception as exc:
+            if _rejected_media(exc):
+                await answer(self.translator.getkey("inline.invoke_failed"))
                 return False
-            except Exception as exc:
-                if _rejected_media(exc):
-                    if not dynamic or attempt + 1 == _MEDIA_ATTEMPTS:
-                        await answer(self.translator.getkey("inline.invoke_failed"))
-                        return False
-                    photos = photos[1:]
-                    if not photos:
-                        try:
-                            replacement = await self._call_photo(next_handler)
-                        except Exception:
-                            logger.exception("Error obtaining replacement gallery photo")
-                            replacement = None
-                        if not replacement:
-                            await answer(self.translator.getkey("inline.invoke_failed"))
-                            return False
-                        photos = [replacement] if isinstance(replacement, str) else list(replacement)
-                    continue
 
-                if not _reattempt and not attempt and not isinstance(exc, TelegramRetryAfter):
-                    kwargs = utils.get_kwargs()
-                    kwargs["_reattempt"] = True
-                    return await self.gallery(**kwargs)
-
-                logger.exception("Can't send gallery")
-                await answer(
-                    self.translator.getkey("inline.invoke_failed_logs").format(
-                        utils.escape_html(
-                            "\n".join(traceback.format_exc().splitlines()[1:])
-                        )
+            logger.exception("Can't send gallery")
+            await answer(
+                self.translator.getkey("inline.invoke_failed_logs").format(
+                    utils.escape_html(
+                        "\n".join(traceback.format_exc().splitlines()[1:])
                     )
-                    if self._db.get(main.__name__, "inlinelogs", True)
-                    else self.translator.getkey("inline.invoke_failed")
                 )
-                return False
+                if self._db.get(main.__name__, "inlinelogs", True)
+                else self.translator.getkey("inline.invoke_failed")
+            )
+            return False
 
         if status_message and not message.out:
             await status_message.delete()
