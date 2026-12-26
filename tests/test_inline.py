@@ -188,6 +188,38 @@ class InlineTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(unit["current_index"], 0)
         self.manager.bot.edit_message_media.assert_awaited_once()
 
+    async def test_gallery_skips_rejected_url(self):
+        unit = {"current_index": 0, "photos": ["first", "bad"], "next_handler": lambda: "new"}
+        self.manager._units["id"] = unit
+        edit = self.manager.bot.edit_message_media
+        edit.side_effect = [BadRequest("Bad Request: failed to get HTTP URL content"), None]
+        await self.manager._gallery_page(AsyncMock(), 1, "id")
+        self.assertEqual(edit.await_count, 2)
+        self.assertEqual(unit["photos"], ["first", "new"])
+        self.assertEqual(unit["current_index"], 1)
+
+    async def test_gallery_broken_feed_has_retry_limit(self):
+        unit = {"current_index": 0, "photos": ["first"], "next_handler": lambda: "bad"}
+        self.manager._units["id"] = unit
+        edit = self.manager.bot.edit_message_media
+        edit.side_effect = BadRequest("failed to get HTTP URL content")
+        call = AsyncMock()
+        await self.manager._gallery_page(call, 1, "id")
+        self.assertEqual(edit.await_count, 3)
+        self.assertEqual(unit["photos"], ["first"])
+        self.assertEqual(unit["current_index"], 0)
+        call.answer.assert_awaited_once()
+
+    async def test_gallery_rate_limit_preserves_next_photo(self):
+        unit = {"current_index": 0, "photos": ["first", "second"], "next_handler": lambda: "new"}
+        self.manager._units["id"] = unit
+        edit = self.manager.bot.edit_message_media
+        edit.side_effect = RetryAfter()
+        await self.manager._gallery_page(AsyncMock(), 1, "id")
+        edit.assert_awaited_once()
+        self.assertEqual(unit["photos"], ["first", "second"])
+        self.assertEqual(unit["current_index"], 0)
+
     async def test_gallery_empty_or_closed(self):
         self.assertFalse(await self.manager.gallery(123, []))
         await self.manager._load_gallery_photos("closed")

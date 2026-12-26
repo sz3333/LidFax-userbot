@@ -26,7 +26,7 @@ from aiogram.types import (
     InputMediaPhoto,
     InputTextMessageContent,
 )
-from aiogram.exceptions import TelegramRetryAfter
+from aiogram.exceptions import TelegramBadRequest, TelegramRetryAfter
 from lidfaxtl.errors.rpcerrorlist import ChatSendInlineForbiddenError
 from lidfaxtl.extensions.html import CUSTOM_EMOJIS
 from lidfaxtl.tl.types import Message
@@ -497,37 +497,55 @@ class Gallery(InlineUnit):
             return
 
         dynamic = not isinstance(unit["next_handler"], ListGalleryHelper)
-        if page >= len(unit["photos"]) and dynamic:
-            await self._load_gallery_photos(unit_id)
-        if unit_id not in self._units or page >= len(unit["photos"]):
-            await call.answer("Can't load next photo" if dynamic else "No way forward")
-            return
-
         previous = unit["current_index"]
         if page == previous:
             await call.answer()
             return
 
-        previous_buttons = unit.get("buttons", [])
-        unit["current_index"] = page
-        try:
-            await self.bot.edit_message_media(
-                inline_message_id=call.inline_message_id,
-                media=self._get_current_media(unit_id),
-                reply_markup=self._gallery_markup(unit_id),
-            )
-        except Exception as e:
-            # A rejected edit does not necessarily mean the photo is invalid.
-            unit["current_index"] = previous
-            unit["buttons"] = previous_buttons
-            unit.pop("slideshow", None)
-            if isinstance(e, TelegramRetryAfter):
-                wait_time = getattr(e, "retry_after", 1)
-                await call.answer(f"Wait for {wait_time} seconds", show_alert=True)
-            else:
-                logger.warning("Gallery edit failed: %s", e)
-                await call.answer("Error occurred", show_alert=True)
-            return
+        # Only replace rejected forward URLs in a generated feed. Static
+        # galleries and earlier pages must keep their original numbering.
+        for attempt in range(3):
+            if page >= len(unit["photos"]) and dynamic:
+                await self._load_gallery_photos(unit_id)
+            if self._units.get(unit_id) is not unit or page >= len(unit["photos"]):
+                await call.answer("Can't load next photo" if dynamic else "No way forward")
+                return
+            if unit["current_index"] != previous:
+                await call.answer()
+                return
+
+            previous_buttons = unit.get("buttons", [])
+            unit["current_index"] = page
+            try:
+                await self.bot.edit_message_media(
+                    inline_message_id=call.inline_message_id,
+                    media=self._get_current_media(unit_id),
+                    reply_markup=self._gallery_markup(unit_id),
+                )
+                break
+            except Exception as e:
+                unit["current_index"] = previous
+                unit["buttons"] = previous_buttons
+                if (
+                    dynamic and page > previous
+                    and isinstance(e, TelegramBadRequest)
+                    and "failed to get http url content" in str(e).lower()
+                ):
+                    unit["photos"].pop(page)
+                    if attempt < 2:
+                        continue
+                    unit.pop("slideshow", None)
+                    await call.answer("Не удалось загрузить фото. Попробуйте ещё раз.")
+                    return
+
+                unit.pop("slideshow", None)
+                if isinstance(e, TelegramRetryAfter):
+                    wait_time = getattr(e, "retry_after", 1)
+                    await call.answer(f"Wait for {wait_time} seconds", show_alert=True)
+                else:
+                    logger.warning("Gallery edit failed: %s", e)
+                    await call.answer("Error occurred", show_alert=True)
+                return
 
         if dynamic and len(unit["photos"]) - page < unit.get("preload", 0) // 2:
             asyncio.ensure_future(self._load_gallery_photos(unit_id))
