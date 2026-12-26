@@ -9,6 +9,10 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import hikka
 
 
+class CurlFailed(Exception):
+    pass
+
+
 class Forbidden(Exception):
     pass
 
@@ -42,6 +46,7 @@ stubs = {
 }
 stubs["hikka.inline.token_obtainment"].TokenObtainment = type("TokenObtainment", (), {})
 stubs["lidfaxtl.errors.rpcerrorlist"].ChatSendInlineForbiddenError = Forbidden
+stubs["lidfaxtl.errors.rpcerrorlist"].WebpageCurlFailedError = CurlFailed
 stubs["lidfaxtl.tl.types"].Message = Message
 stubs["aiogram.exceptions"].TelegramBadRequest = BadRequest
 stubs["aiogram.exceptions"].TelegramRetryAfter = RetryAfter
@@ -187,6 +192,41 @@ class InlineTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(unit["photos"], ["a", "b"])
         self.assertEqual(unit["current_index"], 0)
         self.manager.bot.edit_message_media.assert_awaited_once()
+
+    async def test_gallery_replaces_first_photo_after_curl_error(self):
+        sent = SimpleNamespace(id=1, inline_message_id="sent")
+        click = AsyncMock(side_effect=[CurlFailed(), sent])
+        self.client.inline_query.return_value = [SimpleNamespace(click=click)]
+        source = AsyncMock(side_effect=["bad", "good", []])
+        with patch.object(utils, "rand", side_effect=["first", "second"]):
+            self.assertTrue(await self.manager.gallery(123, source))
+            await asyncio.sleep(0)
+        self.assertEqual(click.await_count, 2)
+        self.assertEqual(list(self.manager._units), ["second"])
+        unit = self.manager._units["second"]
+        self.assertEqual(unit["photo_url"], "good")
+        self.assertEqual(unit["photos"], ["good"])
+        self.assertFalse(self.manager._error_events)
+
+    async def test_gallery_start_stops_after_three_rejected_urls(self):
+        click = AsyncMock(side_effect=CurlFailed())
+        self.client.inline_query.return_value = [SimpleNamespace(click=click)]
+        self.assertFalse(await self.manager.gallery(123, lambda: "bad"))
+        self.assertEqual(click.await_count, 3)
+        self.assertFalse(self.manager._units)
+        self.assertFalse(self.manager._error_events)
+        self.client.send_message.assert_awaited_once_with(123, "inline.invoke_failed")
+
+    async def test_gallery_wrong_page_content_uses_buffered_photo(self):
+        unit = {"current_index": 0, "photos": ["first", "bad", "good"],
+                "next_handler": AsyncMock()}
+        self.manager._units["id"] = unit
+        edit = self.manager.bot.edit_message_media
+        edit.side_effect = [BadRequest("wrong type of the web page content"), None]
+        await self.manager._gallery_page(AsyncMock(), 1, "id")
+        self.assertEqual(unit["photos"], ["first", "good"])
+        self.assertEqual(unit["current_index"], 1)
+        unit["next_handler"].assert_not_awaited()
 
     async def test_gallery_skips_rejected_url(self):
         unit = {"current_index": 0, "photos": ["first", "bad"], "next_handler": lambda: "new"}

@@ -27,7 +27,7 @@ from aiogram.types import (
     InputTextMessageContent,
 )
 from aiogram.exceptions import TelegramBadRequest, TelegramRetryAfter
-from lidfaxtl.errors.rpcerrorlist import ChatSendInlineForbiddenError
+from lidfaxtl.errors.rpcerrorlist import ChatSendInlineForbiddenError, WebpageCurlFailedError
 from lidfaxtl.extensions.html import CUSTOM_EMOJIS
 from lidfaxtl.tl.types import Message
 
@@ -49,6 +49,18 @@ class ListGalleryHelper:
 
     def by_index(self, index: int) -> str:
         return self.lst[index % len(self.lst)]
+
+
+_MEDIA_ATTEMPTS = 3
+
+
+def _rejected_media(error):
+    if isinstance(error, WebpageCurlFailedError):
+        return True
+    return isinstance(error, TelegramBadRequest) and any(
+        reason in str(error).lower()
+        for reason in ("failed to get http url content", "wrong type of the web page content")
+    )
 
 
 class Gallery(InlineUnit):
@@ -196,8 +208,6 @@ class Gallery(InlineUnit):
                 )
                 return False
 
-        unit_id = utils.rand(16)
-
         try:
             if isinstance(next_handler, ListGalleryHelper):
                 photo_url = next_handler.lst
@@ -211,19 +221,15 @@ class Gallery(InlineUnit):
 
         perms_map = None if manual_security else self._find_caller_sec_map()
 
-        self._units[unit_id] = {
+        template = {
             "type": "gallery",
             "caption": caption,
             "caller": message,
             "chat": None,
             "message_id": None,
             "top_msg_id": utils.get_topic(message),
-            "uid": unit_id,
-            "photo_url": photo_url if isinstance(photo_url, str) else photo_url[0],
             "next_handler": next_handler,
-            "photos": [photo_url] if isinstance(photo_url, str) else photo_url,
             "current_index": 0,
-            "future": asyncio.Event(),
             **({"ttl": round(time.time()) + ttl} if ttl else {}),
             **({"force_me": force_me} if force_me else {}),
             **({"disable_security": disable_security} if disable_security else {}),
@@ -265,15 +271,49 @@ class Gallery(InlineUnit):
             else:
                 await self._client.send_message(message, msg)
 
-        try:
-            sent = await self._invoke_unit(unit_id, message)
-        except ChatSendInlineForbiddenError:
-            await answer(self.translator.getkey("inline.inline403"))
-            return False
-        except Exception:
-            if _reattempt:
-                logger.exception("Can't send gallery")
+        # _invoke_unit discards failed units. A replacement needs a fresh
+        # query ID, callback state and feedback event.
+        dynamic = not isinstance(next_handler, ListGalleryHelper)
+        photos = [photo_url] if isinstance(photo_url, str) else list(photo_url)
+        for attempt in range(_MEDIA_ATTEMPTS):
+            unit_id = utils.rand(16)
+            self._units[unit_id] = {
+                **template,
+                "uid": unit_id,
+                "photos": photos,
+                "photo_url": photos[0],
+                "future": asyncio.Event(),
+            }
+            try:
+                sent = await self._invoke_unit(unit_id, message)
+                break
+            except ChatSendInlineForbiddenError:
+                await answer(self.translator.getkey("inline.inline403"))
+                return False
+            except Exception as exc:
+                if _rejected_media(exc):
+                    if not dynamic or attempt + 1 == _MEDIA_ATTEMPTS:
+                        await answer(self.translator.getkey("inline.invoke_failed"))
+                        return False
+                    photos = photos[1:]
+                    if not photos:
+                        try:
+                            replacement = await self._call_photo(next_handler)
+                        except Exception:
+                            logger.exception("Error obtaining replacement gallery photo")
+                            replacement = None
+                        if not replacement:
+                            await answer(self.translator.getkey("inline.invoke_failed"))
+                            return False
+                        photos = [replacement] if isinstance(replacement, str) else list(replacement)
+                    continue
 
+                if not _reattempt and not attempt and not isinstance(exc, TelegramRetryAfter):
+                    kwargs = utils.get_kwargs()
+                    kwargs["_reattempt"] = True
+                    return await self.gallery(**kwargs)
+
+                logger.exception("Can't send gallery")
                 await answer(
                     self.translator.getkey("inline.invoke_failed_logs").format(
                         utils.escape_html(
@@ -283,13 +323,7 @@ class Gallery(InlineUnit):
                     if self._db.get(main.__name__, "inlinelogs", True)
                     else self.translator.getkey("inline.invoke_failed")
                 )
-
                 return False
-
-            kwargs = utils.get_kwargs()
-            kwargs["_reattempt"] = True
-
-            return await self.gallery(**kwargs)
 
         if status_message and not message.out:
             await status_message.delete()
@@ -504,7 +538,7 @@ class Gallery(InlineUnit):
 
         # Only replace rejected forward URLs in a generated feed. Static
         # galleries and earlier pages must keep their original numbering.
-        for attempt in range(3):
+        for attempt in range(_MEDIA_ATTEMPTS):
             if page >= len(unit["photos"]) and dynamic:
                 await self._load_gallery_photos(unit_id)
             if self._units.get(unit_id) is not unit or page >= len(unit["photos"]):
@@ -528,11 +562,10 @@ class Gallery(InlineUnit):
                 unit["buttons"] = previous_buttons
                 if (
                     dynamic and page > previous
-                    and isinstance(e, TelegramBadRequest)
-                    and "failed to get http url content" in str(e).lower()
+                    and _rejected_media(e)
                 ):
                     unit["photos"].pop(page)
-                    if attempt < 2:
+                    if attempt + 1 < _MEDIA_ATTEMPTS:
                         continue
                     unit.pop("slideshow", None)
                     await call.answer("Не удалось загрузить фото. Попробуйте ещё раз.")
